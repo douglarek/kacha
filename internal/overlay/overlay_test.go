@@ -14,6 +14,7 @@ import (
 
 	"github.com/douglarek/kacha/internal/editor"
 	"github.com/douglarek/kacha/internal/region"
+	"github.com/douglarek/kacha/locales"
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 )
@@ -1020,5 +1021,128 @@ func TestPickTakesTheWindowClicked(t *testing.T) {
 
 	if want := (region.Rect{X: 100, Y: 50, W: 200, H: 150}); s.picked != want {
 		t.Errorf("picked %+v, want the window at %+v", s.picked, want)
+	}
+}
+
+// TestPointerMoveDoesNotRebuildTheOverlay covers the retained canvas: a
+// move of the pointer paints, and makes, measures, lays out and shapes
+// nothing anew.
+func TestPointerMoveDoesNotRebuildTheOverlay(t *testing.T) {
+	_, tt := open(t, nil)
+	selectArea(t, tt)
+
+	before := tt.Stats()
+	for i := range 10 {
+		tt.MoveTo(ui.Point{X: 200 + float32(i)*5, Y: 200 + float32(i)*3})
+	}
+	got := tt.Stats()
+	if d := got.Frames - before.Frames; d != 10 {
+		t.Errorf("painted %d moves in %d frames, want 10", 10, d)
+	}
+	if d := got.Painted - before.Painted; d == 0 {
+		t.Error("a pointer move painted nothing")
+	}
+	if d := got.Made - before.Made; d != 0 {
+		t.Errorf("a pointer move made %d nodes, want none", d)
+	}
+	if d := got.Measured - before.Measured; d != 0 {
+		t.Errorf("a pointer move measured %d nodes, want none", d)
+	}
+	if d := got.Arranged - before.Arranged; d != 0 {
+		t.Errorf("a pointer move laid out %d nodes, want none", d)
+	}
+	if d := got.Shaped - before.Shaped; d != 0 {
+		t.Errorf("a pointer move shaped %d texts, want none", d)
+	}
+	if u := tt.Untracked(); len(u) > 0 {
+		t.Errorf("untracked signal reads: %v", u)
+	}
+}
+
+// TestPointerMoveReusesTheToolbarLayout keeps the toolbar's localized
+// buttons from being made again for every frame of a hover.
+func TestPointerMoveReusesTheToolbarLayout(t *testing.T) {
+	s, tt := open(t, nil)
+	selectArea(t, tt)
+	tt.MoveTo(ui.Point{X: 200, Y: 200})
+	if len(s.barTemplate.Buttons) == 0 {
+		t.Fatal("the toolbar was not laid out")
+	}
+	first := &s.barTemplate.Buttons[0]
+	for i := range 5 {
+		tt.MoveTo(ui.Point{X: 210 + float32(i), Y: 210 + float32(i)})
+	}
+	if got := &s.barTemplate.Buttons[0]; got != first {
+		t.Error("a pointer move laid the toolbar out again")
+	}
+}
+
+// TestResizingTheSelectionReusesTheToolbarLayout covers the drag that
+// moves only the selection: the buttons stay, and only the bar is placed.
+func TestResizingTheSelectionReusesTheToolbarLayout(t *testing.T) {
+	s, tt := open(t, nil)
+	selectArea(t, tt)
+	if _, ok := s.edgeAt(ui.Point{X: 300, Y: 200}); !ok {
+		t.Fatal("the selection has no edge to drag")
+	}
+	tt.Press(ui.Point{X: 300, Y: 200}, 0)
+	first := &s.barTemplate.Buttons[0]
+	before := tt.Stats()
+	for i := range 8 {
+		tt.MoveTo(ui.Point{X: 300 + float32(i), Y: 200})
+	}
+	got := tt.Stats()
+	tt.Release(ui.Point{X: 310, Y: 200})
+
+	if &s.barTemplate.Buttons[0] != first {
+		t.Error("resizing the selection laid the toolbar's buttons out again")
+	}
+	if d := got.Made - before.Made; d != 0 {
+		t.Errorf("resizing made %d nodes, want none", d)
+	}
+}
+
+// TestTypingDoesNotRebuildTheOverlay covers the field that follows its
+// signal: a key paints the field, and remakes nothing.
+func TestTypingDoesNotRebuildTheOverlay(t *testing.T) {
+	s, tt := open(t, nil)
+	selectArea(t, tt)
+	s.tool = editor.KindText
+	tt.ClickAt(ui.Point{X: 200, Y: 200})
+	if !s.typing {
+		t.Fatal("the click did not start a text")
+	}
+	before := tt.Stats()
+	tt.Type("hello")
+	got := tt.Stats()
+	if d := got.Made - before.Made; d != 0 {
+		t.Errorf("typing made %d nodes, want none", d)
+	}
+	if d := got.Measured - before.Measured; d != 0 {
+		t.Errorf("typing measured %d nodes, want none", d)
+	}
+	if u := tt.Untracked(); len(u) > 0 {
+		t.Errorf("untracked signal reads: %v", u)
+	}
+}
+
+// TestTheToolbarFollowsTheLanguage covers the cache of the toolbar's
+// buttons: a new language lays them out again, with its tips.
+func TestTheToolbarFollowsTheLanguage(t *testing.T) {
+	s, tt := open(t, nil)
+	selectArea(t, tt)
+	if len(s.barTemplate.Buttons) <= len(editor.Tools()) {
+		t.Fatal("the toolbar has no swatches")
+	}
+	tip := s.barTemplate.Buttons[len(editor.Tools())].Tip
+	if tip == "" {
+		t.Fatal("a swatch of the toolbar has no tip")
+	}
+
+	tt.SetLocale("zh-Hans")
+	tt.Frame()
+	want := locales.In("zh-Hans").ShapeColor(locales.In("zh-Hans").ColorRed())
+	if got := s.barTemplate.Buttons[len(editor.Tools())].Tip; got != want {
+		t.Errorf("the tip is %q after a change of language, want %q", got, want)
 	}
 }

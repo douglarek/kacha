@@ -252,6 +252,43 @@ type selector struct {
 	// el is the canvas the overlay paints on, which repaints as the state
 	// it draws from changes.
 	el ui.Element
+	// barTemplate is the toolbar's buttons, laid out for the window width
+	// and the editor state, and barKey where that template was last placed.
+	// A pointer move only places it again, or reuses even that, so it does
+	// not format the tips or build the buttons.
+	barTemplate     editor.Bar
+	barTemplateKey  barTemplateKey
+	barTemplateLaid bool
+	barKey          barLayoutKey
+	barLaid         bool
+	pickerKey       pickerLayoutKey
+	pickerLaid      bool
+}
+
+// barTemplateKey is what the toolbar's buttons follow: the window width and
+// what the toolbar shows.
+type barTemplateKey struct {
+	winWidth float32
+	tool     editor.Kind
+	color    style.Color
+	width    float32
+	canUndo  bool
+	canRedo  bool
+	locale   string
+}
+
+// barLayoutKey is where the toolbar was placed: the selection, the window
+// and how far the user moved it.
+type barLayoutKey struct {
+	sel, win ui.Rect
+	shift    [2]float32
+}
+
+// pickerLayoutKey is what the panel's layout follows: the toolbar it
+// stands on, the window, and the emoji it marks chosen.
+type pickerLayoutKey struct {
+	bar, win ui.Rect
+	emoji    string
 }
 
 // asRGBA returns img as the premultiplied RGBA whose pixels mygo shows as
@@ -1218,21 +1255,63 @@ func (s *selector) paintEdit(p *ui.Painter, r ui.Rect) {
 	}
 	s.paintPicked(p)
 
-	s.bar = editor.Layout(sel, r, editor.State{
-		Tool:    s.tool,
-		Color:   s.color,
-		Width:   s.width,
-		CanUndo: s.board.Len() > 0,
-		CanRedo: s.board.CanRedo(),
-	})
-	s.placeBar(r)
+	s.layoutBar(sel, r)
 	s.bar.Draw(p, ui.Point{X: s.at[0], Y: s.at[1]}, s.hasAt)
 	if s.pickerOpen {
 		// The panel stands on the toolbar, which the user may have moved.
-		s.picker = editor.LayoutPicker(s.bar, r, s.emoji)
+		s.layoutPicker(r)
 		s.picker.Draw(p, ui.Point{X: s.at[0], Y: s.at[1]}, s.hasAt)
 	}
 	s.paintTip(p, r)
+}
+
+// layoutBar places the toolbar for sel in win. Its buttons are laid out
+// again only when the window width or what they show changes, and they are
+// placed again only when the selection or the user's shift moves them: a
+// drag across the capture costs neither, and a resize costs a copy.
+func (s *selector) layoutBar(sel, win ui.Rect) {
+	canUndo, canRedo := s.board.Len() > 0, s.board.CanRedo()
+	templateKey := barTemplateKey{
+		winWidth: win.W,
+		tool:     s.tool, color: s.color, width: s.width,
+		canUndo: canUndo, canRedo: canRedo,
+		locale: ui.Current().Locale(),
+	}
+	if !s.barTemplateLaid || templateKey != s.barTemplateKey {
+		s.barTemplate = editor.LayoutTemplate(win.W, editor.State{
+			Tool:    s.tool,
+			Color:   s.color,
+			Width:   s.width,
+			CanUndo: canUndo,
+			CanRedo: canRedo,
+		})
+		s.barTemplateKey = templateKey
+		s.barTemplateLaid = true
+		s.barLaid = false
+	}
+	key := barLayoutKey{sel: sel, win: win, shift: s.barShift}
+	if s.barLaid && key == s.barKey {
+		return
+	}
+	s.bar = editor.Place(s.barTemplate, sel, win)
+	s.placeBar(win)
+	// placeBar keeps the toolbar inside the window, which may have moved
+	// barShift: the layout follows the shift it settled on.
+	key.shift = s.barShift
+	s.barKey = key
+	s.barLaid = true
+}
+
+// layoutPicker places the panel of emoji on the toolbar, and does it again
+// only when the toolbar, the window or the chosen emoji changed.
+func (s *selector) layoutPicker(win ui.Rect) {
+	key := pickerLayoutKey{bar: s.bar.Rect, win: win, emoji: s.emoji}
+	if s.pickerLaid && key == s.pickerKey {
+		return
+	}
+	s.picker = editor.LayoutPicker(s.bar, win, s.emoji)
+	s.pickerKey = key
+	s.pickerLaid = true
 }
 
 // paintMosaicGuide frames the mosaic the pointer drags out: the squares hide

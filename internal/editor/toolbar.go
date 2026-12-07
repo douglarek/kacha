@@ -154,9 +154,18 @@ type Bar struct {
 // window where neither has room. A window too narrow for one row of buttons
 // holds two.
 func Layout(sel, win ui.Rect, st State) Bar {
+	return Place(LayoutTemplate(win.W, st), sel, win)
+}
+
+// LayoutTemplate makes the toolbar's buttons for a window width DIPs wide,
+// without placing them: they sit in a bar whose top left corner is 0,0, and
+// Place moves it to where it shows. The buttons do not follow where the
+// selection is, so a drag that only moves or resizes it lays them out once
+// and places them again as it goes.
+func LayoutTemplate(winWidth float32, st State) Bar {
 	var buttons []Button
 	x, y := float32(barPad), float32(barPad)
-	content := max(win.W-2*barPad, itemSize)
+	content := max(winWidth-2*barPad, itemSize)
 	right := float32(0)
 	add := func(b Button) {
 		if x+b.Rect.W > barPad+content && x > barPad {
@@ -225,7 +234,19 @@ func Layout(sel, win ui.Rect, st State) Bar {
 		})
 	}
 
-	at := placeToolbar(sel, win, min(right+barPad, win.W), y+itemSize+barPad, 8, 8)
+	return Bar{
+		Rect:    ui.Rect{W: min(right+barPad, winWidth), H: y + itemSize + barPad},
+		Buttons: buttons,
+	}
+}
+
+// Place moves the toolbar made by LayoutTemplate to where it shows for sel
+// in win, keeping its buttons as they were laid out. It returns a bar of its
+// own, so the template stays where it can be placed again.
+func Place(template Bar, sel, win ui.Rect) Bar {
+	at := placeToolbar(sel, win, template.Rect.W, template.Rect.H, 8, 8)
+	buttons := make([]Button, len(template.Buttons))
+	copy(buttons, template.Buttons)
 	for i := range buttons {
 		buttons[i].Rect.X += at.X
 		buttons[i].Rect.Y += at.Y

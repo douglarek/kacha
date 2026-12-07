@@ -105,14 +105,17 @@ func view() {
 	}
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(20)).Children(func() {
 		ui.Column().Style(s.Background(s.Palette.Surface), s.Radius(12), s.BorderWidth(1), s.BorderColor(s.Palette.Border)).Children(func() {
-			ui.DynamicOn(gen.Get, func(uint64) {
-				row(locales.SettingsLaunchAtLogin(), locales.SettingsLaunchAtLoginHint(), func() {
-					ui.Switch(launchAtLogin, "").OnChange(func() {
-						value.LaunchAtLogin = launchAtLogin.Get()
-						save()
-					})
+			// The login item and the update button do not follow the field of
+			// a shortcut that is being picked, so only the rows that do are
+			// made again as touch marks the field changed.
+			row(locales.SettingsLaunchAtLogin(), locales.SettingsLaunchAtLoginHint(), func() {
+				ui.Switch(launchAtLogin, "").OnChange(func() {
+					value.LaunchAtLogin = launchAtLogin.Get()
+					save()
 				})
-				divider()
+			})
+			divider()
+			ui.DynamicOn(gen.Get, func(uint64) {
 				hint := locales.SettingsShortcutHint()
 				if picking == "capture" {
 					hint = locales.SettingsPressKeysHint()
@@ -128,10 +131,10 @@ func view() {
 				row(locales.SettingsRecordShortcut(), hint, func() {
 					shortcutField("record")
 				})
-				divider()
-				row(locales.SettingsCheckUpdates(), locales.SettingsCheckUpdatesHint(), func() {
-					ui.Button(locales.SettingsCheckUpdatesButton()).OnClick(updater.CheckForUpdates)
-				})
+			})
+			divider()
+			row(locales.SettingsCheckUpdates(), locales.SettingsCheckUpdatesHint(), func() {
+				ui.Button(locales.SettingsCheckUpdatesButton()).OnClick(updater.CheckForUpdates)
 			})
 		})
 	})
