@@ -5,6 +5,14 @@ import (
 	"testing"
 )
 
+// noBundle presses the identifier of the app that runs the test, which a
+// desktop passes down, so that the login item answers for no bundle, as it
+// does for a test binary.
+func noBundle(t *testing.T) {
+	t.Helper()
+	t.Setenv("__CFBundleIdentifier", "")
+}
+
 func TestSaveAndLoadRoundTrip(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_CONFIG_HOME", "")
@@ -58,6 +66,7 @@ func TestPickTakesTheCombination(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_CONFIG_HOME", "")
 	t.Setenv("APPDATA", t.TempDir())
+	noBundle(t)
 	value = Settings{Shortcut: DefaultShortcut, RecordShortcut: DefaultRecordShortcut}
 	picking = "capture"
 	onApply = nil
@@ -84,6 +93,7 @@ func TestPickKeepsTheShortcutOnEscape(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_CONFIG_HOME", "")
 	t.Setenv("APPDATA", t.TempDir())
+	noBundle(t)
 	value = Settings{Shortcut: DefaultShortcut, RecordShortcut: DefaultRecordShortcut}
 	picking = "capture"
 	onApply = nil
@@ -104,6 +114,7 @@ func TestPickSetsTheRecordShortcut(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_CONFIG_HOME", "")
 	t.Setenv("APPDATA", t.TempDir())
+	noBundle(t)
 	value = Settings{Shortcut: DefaultShortcut, RecordShortcut: DefaultRecordShortcut}
 	picking = "record"
 	onApply = nil
