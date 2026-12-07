@@ -4,6 +4,7 @@ import (
 	"image"
 	"math"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -15,7 +16,7 @@ func Paint(p *ui.Painter, shapes []Shape, mosaic *Mosaic, dips float32, dst ui.R
 		return
 	}
 	view := ui.Scaling(dips, dips).Then(ui.Translation(dst.X, dst.Y))
-	p.Transform(view, 0, 0, func() {
+	p.Transform(view.Around(0, 0), func() {
 		for _, s := range shapes {
 			paintShape(p, s, mosaic)
 		}
@@ -27,10 +28,10 @@ func paintShape(p *ui.Painter, s Shape, mosaic *Mosaic) {
 	switch s.Kind {
 	case KindRect:
 		r := s.Rect()
-		p.Stroke(ui.Rect{
+		p.Border(ui.Rect{
 			X: float32(r.Min.X), Y: float32(r.Min.Y),
 			W: float32(r.Dx()), H: float32(r.Dy()),
-		}, s.Color, 0, s.Width)
+		}, s.Color, s.Width, 0)
 	case KindEllipse:
 		p.StrokePath(ellipse(s.Rect()), s.Width, s.Color)
 	case KindArrow:
@@ -41,7 +42,7 @@ func paintShape(p *ui.Painter, s Shape, mosaic *Mosaic) {
 		p.StrokePath(polyline(s.Pts), s.Width, s.Color)
 	case KindText:
 		if len(s.Pts) > 0 {
-			p.Text(float32(s.Pts[0].X), float32(s.Pts[0].Y), s.Text, s.Width, s.Color)
+			p.Text(p.ShapeText(s.Text, style.FontSize(s.Width), 0), float32(s.Pts[0].X), float32(s.Pts[0].Y), s.Color)
 		}
 	case KindMosaic:
 		mosaic.Cover(p, s.Rect())
@@ -61,8 +62,8 @@ func paintEmoji(p *ui.Painter, s Shape) {
 	if len(s.Pts) == 0 || s.Text == "" {
 		return
 	}
-	w, h := p.MeasureText(0, ui.Span{Text: s.Text, Size: s.Width})
-	p.Text(float32(s.Pts[0].X)-w/2, float32(s.Pts[0].Y)-h/2, s.Text, s.Width, ui.RGB(255, 255, 255))
+	l := p.ShapeText(s.Text, style.FontSize(s.Width), 0)
+	p.Text(l, float32(s.Pts[0].X)-l.Width/2, float32(s.Pts[0].Y)-l.Height/2, style.RGB(255, 255, 255))
 }
 
 // paintBadge draws the number of a badge in a filled circle centred on the
@@ -75,8 +76,8 @@ func paintBadge(p *ui.Painter, s Shape) {
 	cx, cy := float32(s.Pts[0].X), float32(s.Pts[0].Y)
 	p.Fill(ui.Rect{X: cx - d/2, Y: cy - d/2, W: d, H: d}, s.Color, d/2)
 	size := d * 0.52
-	w, h := p.MeasureText(0, ui.Span{Text: s.Text, Size: size})
-	p.Text(cx-w/2, cy-h/2, s.Text, size, ui.RGB(255, 255, 255))
+	l := p.ShapeText(s.Text, style.FontSize(size), 0)
+	p.Text(l, cx-l.Width/2, cy-l.Height/2, style.RGB(255, 255, 255))
 }
 
 // badgeDiameter returns the diameter of the circle of a badge, which Width

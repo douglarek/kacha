@@ -5,7 +5,7 @@ package editor
 import (
 	"image"
 
-	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/style"
 )
 
 // Kind is what a shape draws.
@@ -35,7 +35,7 @@ const (
 // Shape is one annotation, in the pixels of the capture.
 type Shape struct {
 	Kind  Kind
-	Color ui.Color
+	Color style.Color
 	// Width is the stroke width, the radius a mosaic brush stamps with, or
 	// for a text or an emoji the size of its glyph, in pixels of the
 	// capture.

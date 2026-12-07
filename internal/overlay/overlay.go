@@ -17,6 +17,7 @@ import (
 	"github.com/douglarek/kacha/internal/region"
 	"github.com/douglarek/kacha/locales"
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -185,7 +186,7 @@ type selector struct {
 	mosaic *editor.Mosaic
 	board  editor.Board
 	tool   editor.Kind
-	color  ui.Color
+	color  style.Color
 	width  float32
 	bar    editor.Bar
 	// shift is whether Shift was held as the frame read the pointer: a
@@ -218,6 +219,11 @@ type selector struct {
 	typing bool
 	textAt image.Point
 	text   string
+	// typingSig is what the field the text is typed into shows, and textSig
+	// what it holds: the overlay is made once, so typing opens the field by
+	// a signal the tree follows.
+	typingSig *ui.Signal[bool]
+	textSig   *ui.Signal[string]
 	// edited is the text a double click took off the board to type again,
 	// nil for a text that is new.
 	edited *editor.Shape
@@ -243,6 +249,9 @@ type selector struct {
 	// window.
 	pickOnly bool
 	picked   region.Rect
+	// el is the canvas the overlay paints on, which repaints as the state
+	// it draws from changes.
+	el ui.Element
 }
 
 // asRGBA returns img as the premultiplied RGBA whose pixels mygo shows as
@@ -263,41 +272,28 @@ func newSelector(o Options, done func(image.Image, Choice) error) *selector {
 		o.Image = asRGBA(o.Image)
 	}
 	return &selector{
-		o:        o,
-		bitmap:   ui.NewBitmap(o.Image),
-		done:     done,
-		results:  make(chan error, 1),
-		tool:     editor.KindRect,
-		color:    editor.Colors()[0],
-		width:    editor.Widths()[0],
-		selected: -1,
+		o:         o,
+		bitmap:    ui.NewBitmap(o.Image),
+		done:      done,
+		results:   make(chan error, 1),
+		tool:      editor.KindRect,
+		color:     editor.Colors()[0],
+		width:     editor.Widths()[0],
+		selected:  -1,
+		typingSig: ui.NewSignal(false),
+		textSig:   ui.NewSignal(""),
 	}
 }
 
-// view lays the overlay out and reads the pointer and the keys, once a frame.
-func (s *selector) view(c *ui.Context) {
-	if s.finished {
-		return
-	}
-	if c.Shortcut(0, ui.KeyEscape) {
-		s.escape()
-		return
-	}
-	if s.phase == phaseEdit && !s.typing {
-		if c.Shortcut(ui.Cmd, ui.KeyZ) {
-			s.board.Undo()
-		}
-		if c.Shortcut(ui.Cmd|ui.Shift, ui.KeyZ) {
-			s.board.Redo()
-		}
-		if c.Shortcut(0, ui.KeyEnter) {
-			s.commit(ChoiceCopyOnly)
+// view makes the overlay: it runs once, so the canvas paints itself again as
+// the state it draws from changes, and the pointer and the keys reach the
+// selector through the handlers.
+func (s *selector) view() {
+	root := ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill)).Ref(&s.el)
+	root.Draw(func(p *ui.Painter, r ui.Rect) {
+		if s.finished {
 			return
 		}
-	}
-
-	root := ui.Box(c).Fill()
-	root.Draw(func(p *ui.Painter, r ui.Rect) {
 		s.box = region.Rect{X: float64(r.X), Y: float64(r.Y), W: float64(r.W), H: float64(r.H)}
 		if s.phase == phaseSelect {
 			s.paintSelect(p, r)
@@ -305,35 +301,234 @@ func (s *selector) view(c *ui.Context) {
 			s.paintEdit(p, r)
 		}
 	})
-	if s.phase == phaseEdit && s.typing {
-		s.textField(c, root)
+	root.OnPointer(s.pointer)
+	root.OnPointerMove(s.moved)
+	root.OnHover(s.hovered)
+	ui.Shortcut(0, ui.KeyEscape, s.escape)
+	ui.Shortcut(ui.Cmd, ui.KeyZ, func() {
+		if s.editing() {
+			s.board.Undo()
+			s.repaint()
+		}
+	})
+	ui.Shortcut(ui.Cmd|ui.Shift, ui.KeyZ, func() {
+		if s.editing() {
+			s.board.Redo()
+			s.repaint()
+		}
+	})
+	ui.Shortcut(0, ui.KeyEnter, func() {
+		if s.editing() {
+			s.commit(ChoiceCopyOnly)
+		}
+	})
+	// The field a text is typed into is the one part of the overlay that
+	// comes and goes, so it follows the signal of what is being typed.
+	ui.DynamicOn(s.typingSig.Get, func(bool) {
+		if s.phase == phaseEdit && s.typing {
+			s.textField()
+		}
+	})
+}
+
+// editing reports whether a key may change the board: in the editor, with no
+// text being typed, and with the overlay still open.
+func (s *selector) editing() bool {
+	return !s.finished && s.phase == phaseEdit && !s.typing
+}
+
+// repaint paints the canvas again in the next frame, as the state it draws
+// from changed.
+func (s *selector) repaint() {
+	s.el.Repaint()
+}
+
+// pointer reads what the pointer did to the window: the press, the moves of
+// a drag, and the release that settles what the press began.
+func (s *selector) pointer(ev ui.PointerEvent) {
+	if s.finished {
 		return
 	}
-	if root.RightClicked() {
+	pt := ui.Point{X: ev.X, Y: ev.Y}
+	s.at, s.hasAt = [2]float32{ev.X, ev.Y}, true
+	// A mosaic drag covers a region while Shift is held.
+	s.shift = ev.Mods&ui.Shift != 0
+	switch ev.Kind {
+	case ui.PointerPress:
+		s.press(ev, pt)
+	case ui.PointerMove:
+		if !s.windowBox().Contains(pt) {
+			// A pointer that leaves the window ends the drag where it goes:
+			// no move comes back to it until the press is let go.
+			s.release(pt)
+			break
+		}
+		s.drag(pt)
+	case ui.PointerRelease, ui.PointerCancel:
+		s.release(pt)
+	}
+	s.repaint()
+}
+
+// moved follows the pointer over the window, which the tips, the crosshair
+// and the window under it follow.
+func (s *selector) moved(x, y float32) {
+	if s.finished {
+		return
+	}
+	s.at, s.hasAt = [2]float32{x, y}, true
+	s.repaint()
+}
+
+// hovered takes the pointer leaving the window.
+func (s *selector) hovered(in bool) {
+	if s.finished {
+		return
+	}
+	s.hasAt = in
+	s.repaint()
+}
+
+// press reads the press of a button: the secondary one leaves the capture,
+// one that settles a text does that alone, and the rest starts what the
+// phase lets the pointer draw.
+func (s *selector) press(ev ui.PointerEvent, pt ui.Point) {
+	if ev.Button == 1 {
 		s.finish(nil, ChoiceBoth, ErrCanceled)
 		return
 	}
-	if s.phase == phaseEdit && root.DoubleClicked() {
-		// A double click on a text types it again, and one anywhere else ends
-		// the capture. On the toolbar, or on the panel of emoji it opened, it
-		// is two presses of a button, which the drag below reads.
-		x, y, over := root.PointerPosition()
-		at := ui.Point{X: x, Y: y}
-		if !over || !(s.bar.Holds(at) || s.picker.Holds(at)) {
-			if i, ok := s.textUnder(at); over && ok {
-				s.editText(i)
-				return
-			}
-			s.commit(ChoiceCopyOnly)
-			return
-		}
+	if s.typing {
+		// A press anywhere else settles the text, as Enter does.
+		s.commitText()
+		return
 	}
-	s.shift = c.Modifiers()&ui.Shift != 0
 	if s.phase == phaseSelect {
-		s.trackSelection(root)
-	} else {
-		s.trackEditing(root)
+		s.pressSelect(pt)
+		return
 	}
+	if ev.Clicks == 2 && s.doubleClick(pt) {
+		return
+	}
+	s.pressEdit(pt)
+}
+
+// drag follows the pointer of a press, wherever it went.
+func (s *selector) drag(pt ui.Point) {
+	if s.phase == phaseSelect {
+		if s.hasFrom {
+			s.to = [2]float32{pt.X, pt.Y}
+		}
+		return
+	}
+	if !s.pressed {
+		return
+	}
+	switch {
+	case s.barDragging:
+		s.barShift[0] += pt.X - s.lastAt[0]
+		s.barShift[1] += pt.Y - s.lastAt[1]
+		s.lastAt = [2]float32{pt.X, pt.Y}
+	case s.resizing != 0:
+		s.resizeTo(pt)
+	case s.cropping:
+		s.cropTo = pt
+	case s.resizingEmoji:
+		s.resizeEmoji(pt)
+	case s.moving:
+		s.movePicked(pt)
+	case s.drafting:
+		s.extendShape(pt)
+	}
+}
+
+// release settles what the press began.
+func (s *selector) release(pt ui.Point) {
+	if s.phase == phaseSelect {
+		s.releaseSelect(pt)
+		return
+	}
+	if !s.pressed {
+		return
+	}
+	s.pressed = false
+	s.barDragging = false
+	switch {
+	case s.onPicker:
+		s.onPicker = false
+		if button, ok := s.picker.Hit(pt); ok && button.Rect == s.pressedOn {
+			s.act(button.Action)
+		}
+	case s.resizing != 0:
+		s.resizing = 0
+		s.rebuild()
+	case s.cropping:
+		s.cropping = false
+		s.applyCrop()
+	case s.resizingEmoji:
+		s.resizingEmoji = false
+	case s.moving:
+		s.moving = false
+	case s.onButton:
+		s.onButton = false
+		if button, ok := s.bar.Hit(pt); ok && button.Rect == s.pressedOn {
+			s.act(button.Action)
+		}
+	default:
+		s.commitShape()
+	}
+}
+
+// pressEdit takes the press in the editor: on a button, on the bar itself,
+// which it moves, on a side of the selection, which it resizes, or inside it,
+// where the tool draws.
+func (s *selector) pressEdit(pt ui.Point) {
+	s.pressed = true
+	s.onButton, s.onPicker = false, false
+	if s.pickerOpen && s.picker.Holds(pt) {
+		if button, ok := s.picker.Hit(pt); ok {
+			s.onPicker = true
+			s.pressedOn = button.Rect
+		}
+		return
+	}
+	if button, ok := s.bar.Hit(pt); ok && !button.Disabled {
+		s.onButton = true
+		s.pressedOn = button.Rect
+		return
+	}
+	// A press anywhere else puts the panel of emoji away.
+	s.pickerOpen = false
+	if s.bar.Holds(pt) {
+		s.barDragging = true
+		s.lastAt = [2]float32{pt.X, pt.Y}
+		return
+	}
+	if s.tool == editor.KindCrop {
+		s.cropping, s.cropFrom, s.cropTo = true, pt, pt
+		return
+	}
+	if e, ok := s.edgeAt(pt); ok {
+		s.resizing = e
+		return
+	}
+	if s.selection().Contains(pt) {
+		s.beginShape(pt)
+	}
+}
+
+// doubleClick types a text again, or ends the capture, and reports whether it
+// took the press: on the toolbar, or on the panel of emoji it opened, a double
+// click is two presses of a button.
+func (s *selector) doubleClick(pt ui.Point) bool {
+	if s.bar.Holds(pt) || s.picker.Holds(pt) {
+		return false
+	}
+	if i, ok := s.textUnder(pt); ok {
+		s.editText(i)
+		return true
+	}
+	s.commit(ChoiceCopyOnly)
+	return true
 }
 
 // escape settles a text, puts the panel of emoji away, or leaves the capture,
@@ -354,151 +549,47 @@ func (s *selector) escape() {
 		if s.edited != nil {
 			s.board.Add(*s.edited)
 		}
-		s.typing, s.text, s.edited = false, "", nil
+		s.setTyping(false)
+		s.setText("")
+		s.edited = nil
+		s.repaint()
 		return
 	}
 	if s.pickerOpen {
 		// The panel of emoji goes first, and a second Escape leaves.
 		s.pickerOpen = false
+		s.repaint()
 		return
 	}
 	s.finish(nil, ChoiceBoth, ErrCanceled)
 }
 
-// trackSelection reads the drag that picks the part to keep.
-func (s *selector) trackSelection(root ui.Element) {
-	x, y, over := root.PointerPosition()
-	s.at, s.hasAt = [2]float32{x, y}, over
-	pressed := root.Pressed() && over
-	switch {
-	case pressed && !s.hasFrom:
-		s.from, s.to = [2]float32{x, y}, [2]float32{x, y}
-		s.hasFrom = true
-	case pressed:
-		s.to = [2]float32{x, y}
-	case s.hasFrom:
-		if !s.draggedFar(x, y) {
-			s.pick(ui.Point{X: x, Y: y})
-		}
-		if s.cropRect().Empty() {
-			s.finish(nil, ChoiceBoth, ErrCanceled)
-			return
-		}
-		if s.pickOnly {
-			// The drag is all of it: what it picked is what the caller
-			// records, and no tool comes over it.
-			s.picked = s.rawSelection()
-			s.finish(nil, ChoiceBoth, nil)
-			return
-		}
-		s.startEditing()
-	}
+// pressSelect starts the drag that picks the part to keep.
+func (s *selector) pressSelect(pt ui.Point) {
+	s.from, s.to = [2]float32{pt.X, pt.Y}, [2]float32{pt.X, pt.Y}
+	s.hasFrom = true
 }
 
-// trackEditing reads the pointer in the editor: the toolbar, a tool, or a
-// shape being dragged out.
-func (s *selector) trackEditing(root ui.Element) {
-	x, y, over := root.PointerPosition()
-	s.at, s.hasAt = [2]float32{x, y}, over
-	pt := ui.Point{X: x, Y: y}
-	down := root.Pressed() && over
-	switch {
-	case down && !s.pressed:
-		s.pressed = true
-		s.onButton, s.onPicker = false, false
-		if s.pickerOpen && s.picker.Holds(pt) {
-			if button, ok := s.picker.Hit(pt); ok {
-				s.onPicker = true
-				s.pressedOn = button.Rect
-			}
-			return
-		}
-		if button, ok := s.bar.Hit(pt); ok && !button.Disabled {
-			s.onButton = true
-			s.pressedOn = button.Rect
-			return
-		}
-		// A press anywhere else puts the panel of emoji away.
-		s.pickerOpen = false
-		if s.bar.Holds(pt) {
-			s.barDragging = true
-			s.lastAt = [2]float32{x, y}
-			return
-		}
-		if s.tool == editor.KindCrop {
-			s.cropping, s.cropFrom, s.cropTo = true, pt, pt
-			return
-		}
-		if e, ok := s.edgeAt(pt); ok {
-			s.resizing = e
-			return
-		}
-		if s.selection().Contains(x, y) {
-			s.beginShape(pt)
-		}
-	case down && s.pressed:
-		if s.barDragging {
-			s.barShift[0] += x - s.lastAt[0]
-			s.barShift[1] += y - s.lastAt[1]
-			s.lastAt = [2]float32{x, y}
-			return
-		}
-		if s.resizing != 0 {
-			s.resizeTo(pt)
-			return
-		}
-		if s.cropping {
-			s.cropTo = pt
-			return
-		}
-		if s.resizingEmoji {
-			s.resizeEmoji(pt)
-			return
-		}
-		if s.moving {
-			s.movePicked(pt)
-			return
-		}
-		if s.drafting {
-			s.extendShape(pt)
-		}
-	case s.pressed:
-		s.pressed = false
-		s.barDragging = false
-		if s.onPicker {
-			s.onPicker = false
-			if button, ok := s.picker.Hit(pt); ok && button.Rect == s.pressedOn {
-				s.act(button.Action)
-			}
-			return
-		}
-		if s.resizing != 0 {
-			s.resizing = 0
-			s.rebuild()
-			return
-		}
-		if s.cropping {
-			s.cropping = false
-			s.applyCrop()
-			return
-		}
-		if s.resizingEmoji {
-			s.resizingEmoji = false
-			return
-		}
-		if s.moving {
-			s.moving = false
-			return
-		}
-		if s.onButton {
-			s.onButton = false
-			if button, ok := s.bar.Hit(pt); ok && button.Rect == s.pressedOn {
-				s.act(button.Action)
-			}
-			return
-		}
-		s.commitShape()
+// releaseSelect keeps the part the drag picked, and hands it to the editor.
+func (s *selector) releaseSelect(pt ui.Point) {
+	if !s.hasFrom {
+		return
 	}
+	if !s.draggedFar(pt.X, pt.Y) {
+		s.pick(pt)
+	}
+	if s.cropRect().Empty() {
+		s.finish(nil, ChoiceBoth, ErrCanceled)
+		return
+	}
+	if s.pickOnly {
+		// The drag is all of it: what it picked is what the caller
+		// records, and no tool comes over it.
+		s.picked = s.rawSelection()
+		s.finish(nil, ChoiceBoth, nil)
+		return
+	}
+	s.startEditing()
 }
 
 // pickUp selects the shape at index, which the drag beginning at pt moves.
@@ -738,7 +829,9 @@ func (s *selector) beginShape(pt ui.Point) {
 		}
 		s.selected = -1
 		s.edited = nil
-		s.typing, s.textAt, s.text = true, at, ""
+		s.textAt = at
+		s.setText("")
+		s.setTyping(true)
 		s.pressed = false
 		return
 	}
@@ -845,7 +938,9 @@ func (s *selector) commitText() {
 			Text:  s.text,
 		})
 	}
-	s.typing, s.text, s.edited, s.selected = false, "", nil, -1
+	s.setTyping(false)
+	s.setText("")
+	s.edited, s.selected = nil, -1
 }
 
 // commit renders the capture with its annotations and finishes.
@@ -882,33 +977,47 @@ func (s *selector) finish(img image.Image, choice Choice, err error) {
 	s.done = nil
 }
 
-// textField shows the field a text annotation is typed into.
 // textField types a text over the capture. The field has a look of its own
 // rather than the theme's: it stands over the capture, which it keeps visible
 // through a background that shows what the text is about to cover.
-func (s *selector) textField(c *ui.Context, root ui.Element) {
+func (s *selector) textField() {
 	x, y := s.toWindow(s.textAt)
 	size := s.textSize()
 	const width = 240
-	settle := false
-	ui.Overlay(c, func() {
-		field := ui.TextInputBase(c, &s.text)
-		field.Absolute().Left(x - 6).Top(y - size*0.2).Width(width).AutoFocus()
-		field.Padding(size*0.18, 7).Radius(6).FontSize(size)
-		field.Background(ui.RGBA(18, 18, 22, 0.42))
-		field.Border(1, ui.RGBA(255, 255, 255, 0.18))
-		field.TextColor(ui.RGB(255, 255, 255))
-		switch {
-		case field.Submitted():
-			settle = true
-		case field.PressedOutside():
-			// A press anywhere else settles the text, as Enter does.
-			settle = true
-		}
+	ui.Overlay(func() {
+		field := ui.TextInputBase(s.textSig)
+		field.Style(
+			style.Position(style.Absolute), style.Left(x-6), style.Top(y-size*0.2), style.Width(width),
+			style.Padding(size*0.18, 7), style.Radius(6), style.FontSize(size),
+			style.Background(style.RGBA(18, 18, 22, 0.42)),
+			style.BorderWidth(1), style.BorderColor(style.RGBA(255, 255, 255, 0.18)),
+			style.TextColor(style.RGB(255, 255, 255)),
+		).AutoFocus()
+		field.OnChange(func() { s.text = s.textSig.Get() })
+		field.OnSubmit(func() { s.settleText() })
+		// A press anywhere else settles the text, as Enter does.
+		field.OnPressOutside(func() { s.settleText() })
 	})
-	if settle {
-		s.commitText()
-	}
+}
+
+// settleText puts the text the field holds on the board, and repaints the
+// canvas its outline was taken out of.
+func (s *selector) settleText() {
+	s.commitText()
+	s.repaint()
+}
+
+// setTyping opens or closes the field a text is typed into, which the tree
+// follows by a signal.
+func (s *selector) setTyping(on bool) {
+	s.typing = on
+	s.typingSig.Set(on)
+}
+
+// setText puts text in the field, and in what the selector reads of it.
+func (s *selector) setText(text string) {
+	s.text = text
+	s.textSig.Set(text)
 }
 
 // sign returns 1 for a point to the right or below where it started, and -1
@@ -1022,7 +1131,7 @@ func (s *selector) shapeUnder(p ui.Point, k editor.Kind) (int, bool) {
 		if shape.Kind != k || shape.Text == "" {
 			continue
 		}
-		if s.pickedBox(shape).Contains(p.X, p.Y) {
+		if s.pickedBox(shape).Contains(p) {
 			return i, true
 		}
 	}
@@ -1056,9 +1165,9 @@ func (s *selector) editText(index int) {
 	s.edited = &shape
 	s.selected = -1
 	s.moving = false
-	s.typing = true
+	s.setText(shape.Text)
+	s.setTyping(true)
 	s.textAt = shape.Pts[0]
-	s.text = shape.Text
 	s.color = shape.Color
 }
 
@@ -1066,7 +1175,7 @@ func (s *selector) editText(index int) {
 // selection with the size it has in pixels.
 func (s *selector) paintSelect(p *ui.Painter, r ui.Rect) {
 	p.ImageRegion(s.bitmap, s.sourceRect(), r, ui.ImageOptions{})
-	dim := ui.RGBA(0, 0, 0, 0.45)
+	dim := style.RGBA(0, 0, 0, 0.45)
 	sel, selected := s.dragged()
 	if !selected {
 		if s.paintWindowHover(p, r, dim) {
@@ -1078,7 +1187,7 @@ func (s *selector) paintSelect(p *ui.Painter, r ui.Rect) {
 		return
 	}
 	s.dimOutside(p, r, sel, 0, dim)
-	p.Stroke(sel, ui.RGB(52, 199, 89), 0, 2.5)
+	p.Border(sel, style.RGB(52, 199, 89), 2.5, 0)
 	s.paintSize(p, sel)
 	s.paintHint(p, r)
 }
@@ -1090,10 +1199,10 @@ func (s *selector) paintEdit(p *ui.Painter, r ui.Rect) {
 	if s.cropping {
 		// The drag picks what is left of the capture, so it is what stays lit.
 		draft := s.cropDraft()
-		s.dimOutside(p, r, draft, 0, ui.RGBA(0, 0, 0, 0.55))
-		p.Stroke(draft, ui.RGB(52, 199, 89), 0, 2)
+		s.dimOutside(p, r, draft, 0, style.RGBA(0, 0, 0, 0.55))
+		p.Border(draft, style.RGB(52, 199, 89), 2, 0)
 	} else {
-		s.dimOutside(p, r, sel, float32(s.round), ui.RGBA(0, 0, 0, 0.45))
+		s.dimOutside(p, r, sel, float32(s.round), style.RGBA(0, 0, 0, 0.45))
 	}
 
 	shapes := slices.Clone(s.board.Shapes())
@@ -1103,7 +1212,7 @@ func (s *selector) paintEdit(p *ui.Painter, r ui.Rect) {
 	editor.Paint(p, shapes, s.mosaic, 1/s.scale(), sel)
 	s.paintMosaicGuide(p)
 	if !s.cropping {
-		p.Stroke(sel, ui.RGB(52, 199, 89), float32(s.round), 2.5)
+		p.Border(sel, style.RGB(52, 199, 89), 2.5, float32(s.round))
 		s.paintHandles(p, sel)
 		s.paintGrab(p, sel)
 	}
@@ -1133,7 +1242,7 @@ func (s *selector) paintMosaicGuide(p *ui.Painter) {
 	if !s.drafting || s.mosaic == nil {
 		return
 	}
-	accent := ui.RGB(52, 199, 89)
+	accent := style.RGB(52, 199, 89)
 	switch s.draft.Kind {
 	case editor.KindMosaic:
 		area := s.mosaic.Area(s.draft)
@@ -1142,7 +1251,7 @@ func (s *selector) paintMosaicGuide(p *ui.Painter) {
 		}
 		x0, y0 := s.toWindow(area.Min)
 		x1, y1 := s.toWindow(area.Max)
-		p.Stroke(ui.Rect{X: x0, Y: y0, W: x1 - x0, H: y1 - y0}, accent, 0, 1.5)
+		p.Border(ui.Rect{X: x0, Y: y0, W: x1 - x0, H: y1 - y0}, accent, 1.5, 0)
 	case editor.KindMosaicBrush:
 		if len(s.draft.Pts) < 2 {
 			return
@@ -1156,8 +1265,8 @@ func (s *selector) paintMosaicGuide(p *ui.Painter) {
 			}
 			path.LineTo(x, y)
 		}
-		p.StrokePath(path, 2*s.draft.Width/s.scale(), ui.RGBA(52, 199, 89, 0.28))
-		p.StrokePath(path, 1, ui.RGBA(52, 199, 89, 0.8))
+		p.StrokePath(path, 2*s.draft.Width/s.scale(), style.RGBA(52, 199, 89, 0.28))
+		p.StrokePath(path, 1, style.RGBA(52, 199, 89, 0.8))
 	}
 }
 
@@ -1171,7 +1280,7 @@ func (s *selector) paintGrab(p *ui.Painter, sel ui.Rect) {
 		return
 	}
 	const thick = float32(4)
-	accent := ui.RGB(52, 199, 89)
+	accent := style.RGB(52, 199, 89)
 	if e&edgeLeft != 0 {
 		p.Fill(ui.Rect{X: sel.X - thick/2, Y: sel.Y, W: thick, H: sel.H}, accent, thick/2)
 	}
@@ -1191,7 +1300,7 @@ func (s *selector) paintGrab(p *ui.Painter, sel ui.Rect) {
 // pointer is on it.
 func (s *selector) paintHandles(p *ui.Painter, sel ui.Rect) {
 	const radius = float32(4.5)
-	accent := ui.RGB(52, 199, 89)
+	accent := style.RGB(52, 199, 89)
 	for _, corner := range [][2]float32{
 		{sel.X, sel.Y},
 		{sel.X + sel.W, sel.Y},
@@ -1232,7 +1341,7 @@ func (s *selector) paintTip(p *ui.Painter, r ui.Rect) {
 		s.hover, s.hoverAt = button.Rect, p.Now()
 	}
 	if wait := editor.TipDelay - p.Now().Sub(s.hoverAt); wait > 0 {
-		p.After(wait)
+		p.RepaintAfter(wait)
 		return
 	}
 	editor.DrawTip(p, button.Rect, button.Tip, r)
@@ -1240,7 +1349,7 @@ func (s *selector) paintTip(p *ui.Painter, r ui.Rect) {
 
 // dimOutside dims the window around sel, whose corners are rounded by
 // radius, and shows what sel keeps as it is.
-func (s *selector) dimOutside(p *ui.Painter, r, sel ui.Rect, radius float32, dim ui.Color) {
+func (s *selector) dimOutside(p *ui.Painter, r, sel ui.Rect, radius float32, dim style.Color) {
 	p.Fill(r, dim, 0)
 	p.Clip(sel, radius, func() {
 		p.ImageRegion(s.bitmap, s.sourceRect(), r, ui.ImageOptions{})
@@ -1249,7 +1358,7 @@ func (s *selector) dimOutside(p *ui.Painter, r, sel ui.Rect, radius float32, dim
 
 // paintWindowHover marks the window a click would pick, and reports
 // whether it drew one.
-func (s *selector) paintWindowHover(p *ui.Painter, r ui.Rect, dim ui.Color) bool {
+func (s *selector) paintWindowHover(p *ui.Painter, r ui.Rect, dim style.Color) bool {
 	if !s.hasAt || s.hasFrom {
 		return false
 	}
@@ -1264,7 +1373,7 @@ func (s *selector) paintWindowHover(p *ui.Painter, r ui.Rect, dim ui.Color) bool
 	}
 	// What a click would take stays bright; the rest dims.
 	s.dimOutside(p, r, hover, radius, dim)
-	p.Stroke(hover, ui.RGB(52, 199, 89), radius, 2.5)
+	p.Border(hover, style.RGB(52, 199, 89), 2.5, radius)
 	if window.App != "" {
 		editor.DrawTip(p, hover, window.App, r)
 	}
@@ -1278,7 +1387,7 @@ func (s *selector) paintCrosshair(p *ui.Painter) {
 		return
 	}
 	box := s.windowBox()
-	line := ui.RGBA(255, 255, 255, 0.55)
+	line := style.RGBA(255, 255, 255, 0.55)
 	p.Line(box.X, s.at[1], box.X+box.W, s.at[1], 1, line)
 	p.Line(s.at[0], box.Y, s.at[0], box.Y+box.H, 1, line)
 }
@@ -1291,14 +1400,15 @@ func (s *selector) paintSize(p *ui.Painter, sel ui.Rect) {
 	})
 	label := fmt.Sprintf("%d × %d", px.Dx(), px.Dy())
 	const size, pad = float32(12), float32(6)
-	w, h := p.MeasureText(0, ui.Span{Text: label, Size: size})
+	l := p.ShapeText(label, style.FontSize(size), 0)
+	w, h := l.Width, l.Height
 	x := min(sel.X+sel.W-w-pad, box.X+box.W-w-pad)
 	y := sel.Y + sel.H + pad
 	if y+h+2*pad > box.Y+box.H {
 		y = sel.Y - h - 2*pad
 	}
-	p.Fill(ui.Rect{X: x - pad, Y: y, W: w + 2*pad, H: h + 2*pad}, ui.RGBA(0, 0, 0, 0.75), 4)
-	p.Text(x, y+pad, label, size, ui.RGB(255, 255, 255))
+	p.Fill(ui.Rect{X: x - pad, Y: y, W: w + 2*pad, H: h + 2*pad}, style.RGBA(0, 0, 0, 0.75), 4)
+	p.Text(l, x, y+pad, style.RGB(255, 255, 255))
 }
 
 // paintHint shows what the pointer does and what the keys mean.
@@ -1308,11 +1418,12 @@ func (s *selector) paintHint(p *ui.Painter, r ui.Rect) {
 		hint = locales.Hint()
 	}
 	const size, pad = float32(11), float32(7)
-	w, h := p.MeasureText(0, ui.Span{Text: hint, Size: size})
+	l := p.ShapeText(hint, style.FontSize(size), 0)
+	w, h := l.Width, l.Height
 	x := r.X + (r.W-w)/2
 	y := r.Y + 24
-	p.Fill(ui.Rect{X: x - pad, Y: y - pad, W: w + 2*pad, H: h + 2*pad}, ui.RGBA(0, 0, 0, 0.70), 6)
-	p.Text(x, y, hint, size, ui.RGB(255, 255, 255))
+	p.Fill(ui.Rect{X: x - pad, Y: y - pad, W: w + 2*pad, H: h + 2*pad}, style.RGBA(0, 0, 0, 0.70), 6)
+	p.Text(l, x, y, style.RGB(255, 255, 255))
 }
 
 // dragged returns the rectangle being dragged, in the window's DIPs.
@@ -1417,10 +1528,10 @@ func (s *selector) paintPicked(p *ui.Painter) {
 		return
 	}
 	box := s.pickedBox(shapes[s.selected])
-	accent := ui.RGB(52, 199, 89)
-	p.Stroke(ui.Rect{
+	accent := style.RGB(52, 199, 89)
+	p.Border(ui.Rect{
 		X: box.X - 3, Y: box.Y - 3, W: box.W + 6, H: box.H + 6,
-	}, accent, 0, 1.5)
+	}, accent, 1.5, 0)
 	if shapes[s.selected].Kind != editor.KindEmoji {
 		return
 	}

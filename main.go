@@ -37,7 +37,6 @@ import (
 	"github.com/douglarek/kacha/locales"
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/plugins/updater"
-	"github.com/egoist/mygo/plugins/updater/native"
 )
 
 // config is mygo.json, which the binary carries: the version it names is the
@@ -431,7 +430,7 @@ func pipe(o options) error {
 // the settings or the tray: kacha runs for a capture and quits, so no check
 // has a launch to run in.
 func useUpdates() {
-	mygo.Use(native.New(updater.Options{DisableAutomaticChecks: true}))
+	mygo.Use(updater.New(updater.Options{DisableAutomaticChecks: true}))
 }
 
 func gui(o options) error {

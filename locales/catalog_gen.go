@@ -36,7 +36,9 @@ func In(locale string) Messages { return Messages{locale} }
 
 // AppName says "Kacha"
 // in the language the app shows.
-func AppName() string { return In(i18n.Locale()).AppName() }
+func AppName() string {
+	return i18n.Say(func(l string) string { return In(l).AppName() })
+}
 
 // AppName says "Kacha"
 // in the language of msgs.
@@ -48,7 +50,9 @@ func (msgs Messages) AppName() string {
 // in the language the app shows.
 //
 // The line over the capture, before a part is picked.
-func Hint() string { return In(i18n.Locale()).Hint() }
+func Hint() string {
+	return i18n.Say(func(l string) string { return In(l).Hint() })
+}
 
 // Hint says "Drag to select · Esc to cancel"
 // in the language of msgs.
@@ -60,7 +64,9 @@ func (msgs Messages) Hint() string {
 
 // ToolRectangle says "Rectangle"
 // in the language the app shows.
-func ToolRectangle() string { return In(i18n.Locale()).ToolRectangle() }
+func ToolRectangle() string {
+	return i18n.Say(func(l string) string { return In(l).ToolRectangle() })
+}
 
 // ToolRectangle says "Rectangle"
 // in the language of msgs.
@@ -70,7 +76,9 @@ func (msgs Messages) ToolRectangle() string {
 
 // ToolEllipse says "Ellipse"
 // in the language the app shows.
-func ToolEllipse() string { return In(i18n.Locale()).ToolEllipse() }
+func ToolEllipse() string {
+	return i18n.Say(func(l string) string { return In(l).ToolEllipse() })
+}
 
 // ToolEllipse says "Ellipse"
 // in the language of msgs.
@@ -80,7 +88,9 @@ func (msgs Messages) ToolEllipse() string {
 
 // ToolArrow says "Arrow"
 // in the language the app shows.
-func ToolArrow() string { return In(i18n.Locale()).ToolArrow() }
+func ToolArrow() string {
+	return i18n.Say(func(l string) string { return In(l).ToolArrow() })
+}
 
 // ToolArrow says "Arrow"
 // in the language of msgs.
@@ -90,7 +100,9 @@ func (msgs Messages) ToolArrow() string {
 
 // ToolPen says "Pen"
 // in the language the app shows.
-func ToolPen() string { return In(i18n.Locale()).ToolPen() }
+func ToolPen() string {
+	return i18n.Say(func(l string) string { return In(l).ToolPen() })
+}
 
 // ToolPen says "Pen"
 // in the language of msgs.
@@ -100,7 +112,9 @@ func (msgs Messages) ToolPen() string {
 
 // ToolText says "Text"
 // in the language the app shows.
-func ToolText() string { return In(i18n.Locale()).ToolText() }
+func ToolText() string {
+	return i18n.Say(func(l string) string { return In(l).ToolText() })
+}
 
 // ToolText says "Text"
 // in the language of msgs.
@@ -113,7 +127,9 @@ func (msgs Messages) ToolText() string {
 //
 // The tip of the mosaic tool, which says how a drag covers a region and how
 // Shift paints along the pointer.
-func ToolMosaic() string { return In(i18n.Locale()).ToolMosaic() }
+func ToolMosaic() string {
+	return i18n.Say(func(l string) string { return In(l).ToolMosaic() })
+}
 
 // ToolMosaic says "Mosaic: drag to paint, Shift covers a region"
 // in the language of msgs.
@@ -126,7 +142,9 @@ func (msgs Messages) ToolMosaic() string {
 
 // ColorRed says "Red"
 // in the language the app shows.
-func ColorRed() string { return In(i18n.Locale()).ColorRed() }
+func ColorRed() string {
+	return i18n.Say(func(l string) string { return In(l).ColorRed() })
+}
 
 // ColorRed says "Red"
 // in the language of msgs.
@@ -136,7 +154,9 @@ func (msgs Messages) ColorRed() string {
 
 // ColorOrange says "Orange"
 // in the language the app shows.
-func ColorOrange() string { return In(i18n.Locale()).ColorOrange() }
+func ColorOrange() string {
+	return i18n.Say(func(l string) string { return In(l).ColorOrange() })
+}
 
 // ColorOrange says "Orange"
 // in the language of msgs.
@@ -146,7 +166,9 @@ func (msgs Messages) ColorOrange() string {
 
 // ColorYellow says "Yellow"
 // in the language the app shows.
-func ColorYellow() string { return In(i18n.Locale()).ColorYellow() }
+func ColorYellow() string {
+	return i18n.Say(func(l string) string { return In(l).ColorYellow() })
+}
 
 // ColorYellow says "Yellow"
 // in the language of msgs.
@@ -156,7 +178,9 @@ func (msgs Messages) ColorYellow() string {
 
 // ColorGreen says "Green"
 // in the language the app shows.
-func ColorGreen() string { return In(i18n.Locale()).ColorGreen() }
+func ColorGreen() string {
+	return i18n.Say(func(l string) string { return In(l).ColorGreen() })
+}
 
 // ColorGreen says "Green"
 // in the language of msgs.
@@ -166,7 +190,9 @@ func (msgs Messages) ColorGreen() string {
 
 // ColorBlue says "Blue"
 // in the language the app shows.
-func ColorBlue() string { return In(i18n.Locale()).ColorBlue() }
+func ColorBlue() string {
+	return i18n.Say(func(l string) string { return In(l).ColorBlue() })
+}
 
 // ColorBlue says "Blue"
 // in the language of msgs.
@@ -178,7 +204,9 @@ func (msgs Messages) ColorBlue() string {
 // in the language the app shows.
 //
 // The tip of a color swatch.
-func ShapeColor(color string) string { return In(i18n.Locale()).ShapeColor(color) }
+func ShapeColor(color string) string {
+	return i18n.Say(func(l string) string { return In(l).ShapeColor(color) })
+}
 
 // ShapeColor says "{color} shapes"
 // in the language of msgs.
@@ -190,7 +218,9 @@ func (msgs Messages) ShapeColor(color string) string {
 
 // StrokeThin says "Thin"
 // in the language the app shows.
-func StrokeThin() string { return In(i18n.Locale()).StrokeThin() }
+func StrokeThin() string {
+	return i18n.Say(func(l string) string { return In(l).StrokeThin() })
+}
 
 // StrokeThin says "Thin"
 // in the language of msgs.
@@ -200,7 +230,9 @@ func (msgs Messages) StrokeThin() string {
 
 // StrokeMedium says "Medium"
 // in the language the app shows.
-func StrokeMedium() string { return In(i18n.Locale()).StrokeMedium() }
+func StrokeMedium() string {
+	return i18n.Say(func(l string) string { return In(l).StrokeMedium() })
+}
 
 // StrokeMedium says "Medium"
 // in the language of msgs.
@@ -210,7 +242,9 @@ func (msgs Messages) StrokeMedium() string {
 
 // StrokeThick says "Thick"
 // in the language the app shows.
-func StrokeThick() string { return In(i18n.Locale()).StrokeThick() }
+func StrokeThick() string {
+	return i18n.Say(func(l string) string { return In(l).StrokeThick() })
+}
 
 // StrokeThick says "Thick"
 // in the language of msgs.
@@ -222,7 +256,9 @@ func (msgs Messages) StrokeThick() string {
 // in the language the app shows.
 //
 // The tip of a stroke width button.
-func StrokeTip(name string, width int) string { return In(i18n.Locale()).StrokeTip(name, width) }
+func StrokeTip(name string, width int) string {
+	return i18n.Say(func(l string) string { return In(l).StrokeTip(name, width) })
+}
 
 // StrokeTip says "{name} stroke, {width} pt"
 // in the language of msgs.
@@ -234,7 +270,9 @@ func (msgs Messages) StrokeTip(name string, width int) string {
 
 // CommandUndo says "Undo"
 // in the language the app shows.
-func CommandUndo() string { return In(i18n.Locale()).CommandUndo() }
+func CommandUndo() string {
+	return i18n.Say(func(l string) string { return In(l).CommandUndo() })
+}
 
 // CommandUndo says "Undo"
 // in the language of msgs.
@@ -244,7 +282,9 @@ func (msgs Messages) CommandUndo() string {
 
 // CommandRedo says "Redo"
 // in the language the app shows.
-func CommandRedo() string { return In(i18n.Locale()).CommandRedo() }
+func CommandRedo() string {
+	return i18n.Say(func(l string) string { return In(l).CommandRedo() })
+}
 
 // CommandRedo says "Redo"
 // in the language of msgs.
@@ -254,7 +294,9 @@ func (msgs Messages) CommandRedo() string {
 
 // CommandCancel says "Cancel, discards the capture"
 // in the language the app shows.
-func CommandCancel() string { return In(i18n.Locale()).CommandCancel() }
+func CommandCancel() string {
+	return i18n.Say(func(l string) string { return In(l).CommandCancel() })
+}
 
 // CommandCancel says "Cancel, discards the capture"
 // in the language of msgs.
@@ -264,7 +306,9 @@ func (msgs Messages) CommandCancel() string {
 
 // CommandSave says "Save a PNG file"
 // in the language the app shows.
-func CommandSave() string { return In(i18n.Locale()).CommandSave() }
+func CommandSave() string {
+	return i18n.Say(func(l string) string { return In(l).CommandSave() })
+}
 
 // CommandSave says "Save a PNG file"
 // in the language of msgs.
@@ -274,7 +318,9 @@ func (msgs Messages) CommandSave() string {
 
 // CommandCopy says "Copy to the clipboard"
 // in the language the app shows.
-func CommandCopy() string { return In(i18n.Locale()).CommandCopy() }
+func CommandCopy() string {
+	return i18n.Say(func(l string) string { return In(l).CommandCopy() })
+}
 
 // CommandCopy says "Copy to the clipboard"
 // in the language of msgs.
@@ -284,7 +330,9 @@ func (msgs Messages) CommandCopy() string {
 
 // CaptureFailed says "Kacha could not capture the screen"
 // in the language the app shows.
-func CaptureFailed() string { return In(i18n.Locale()).CaptureFailed() }
+func CaptureFailed() string {
+	return i18n.Say(func(l string) string { return In(l).CaptureFailed() })
+}
 
 // CaptureFailed says "Kacha could not capture the screen"
 // in the language of msgs.
@@ -294,7 +342,9 @@ func (msgs Messages) CaptureFailed() string {
 
 // ToolNumber says "Number"
 // in the language the app shows.
-func ToolNumber() string { return In(i18n.Locale()).ToolNumber() }
+func ToolNumber() string {
+	return i18n.Say(func(l string) string { return In(l).ToolNumber() })
+}
 
 // ToolNumber says "Number"
 // in the language of msgs.
@@ -307,7 +357,9 @@ func (msgs Messages) ToolNumber() string {
 //
 // The tip of the emoji tool, which says how it places what its panel
 // offers.
-func ToolEmoji() string { return In(i18n.Locale()).ToolEmoji() }
+func ToolEmoji() string {
+	return i18n.Say(func(l string) string { return In(l).ToolEmoji() })
+}
 
 // ToolEmoji says "Emoji: pick one, then click where it goes"
 // in the language of msgs.
@@ -320,7 +372,9 @@ func (msgs Messages) ToolEmoji() string {
 
 // ToolCrop says "Crop"
 // in the language the app shows.
-func ToolCrop() string { return In(i18n.Locale()).ToolCrop() }
+func ToolCrop() string {
+	return i18n.Say(func(l string) string { return In(l).ToolCrop() })
+}
 
 // ToolCrop says "Crop"
 // in the language of msgs.
@@ -330,7 +384,9 @@ func (msgs Messages) ToolCrop() string {
 
 // SettingsTitle says "Settings"
 // in the language the app shows.
-func SettingsTitle() string { return In(i18n.Locale()).SettingsTitle() }
+func SettingsTitle() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsTitle() })
+}
 
 // SettingsTitle says "Settings"
 // in the language of msgs.
@@ -340,7 +396,9 @@ func (msgs Messages) SettingsTitle() string {
 
 // SettingsLaunchAtLogin says "Open at login"
 // in the language the app shows.
-func SettingsLaunchAtLogin() string { return In(i18n.Locale()).SettingsLaunchAtLogin() }
+func SettingsLaunchAtLogin() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsLaunchAtLogin() })
+}
 
 // SettingsLaunchAtLogin says "Open at login"
 // in the language of msgs.
@@ -350,7 +408,9 @@ func (msgs Messages) SettingsLaunchAtLogin() string {
 
 // SettingsShortcut says "Capture shortcut"
 // in the language the app shows.
-func SettingsShortcut() string { return In(i18n.Locale()).SettingsShortcut() }
+func SettingsShortcut() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsShortcut() })
+}
 
 // SettingsShortcut says "Capture shortcut"
 // in the language of msgs.
@@ -360,7 +420,9 @@ func (msgs Messages) SettingsShortcut() string {
 
 // SettingsPressKeys says "Press keys…"
 // in the language the app shows.
-func SettingsPressKeys() string { return In(i18n.Locale()).SettingsPressKeys() }
+func SettingsPressKeys() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsPressKeys() })
+}
 
 // SettingsPressKeys says "Press keys…"
 // in the language of msgs.
@@ -370,7 +432,9 @@ func (msgs Messages) SettingsPressKeys() string {
 
 // SettingsShortcutHint says "Press it anywhere to take a capture."
 // in the language the app shows.
-func SettingsShortcutHint() string { return In(i18n.Locale()).SettingsShortcutHint() }
+func SettingsShortcutHint() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsShortcutHint() })
+}
 
 // SettingsShortcutHint says "Press it anywhere to take a capture."
 // in the language of msgs.
@@ -380,7 +444,9 @@ func (msgs Messages) SettingsShortcutHint() string {
 
 // SettingsMenu says "Settings…"
 // in the language the app shows.
-func SettingsMenu() string { return In(i18n.Locale()).SettingsMenu() }
+func SettingsMenu() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsMenu() })
+}
 
 // SettingsMenu says "Settings…"
 // in the language of msgs.
@@ -390,7 +456,9 @@ func (msgs Messages) SettingsMenu() string {
 
 // TrayCapture says "Capture"
 // in the language the app shows.
-func TrayCapture() string { return In(i18n.Locale()).TrayCapture() }
+func TrayCapture() string {
+	return i18n.Say(func(l string) string { return In(l).TrayCapture() })
+}
 
 // TrayCapture says "Capture"
 // in the language of msgs.
@@ -400,7 +468,9 @@ func (msgs Messages) TrayCapture() string {
 
 // SettingsLaunchAtLoginHint says "Open Kacha when you log in, ready for the shortcut."
 // in the language the app shows.
-func SettingsLaunchAtLoginHint() string { return In(i18n.Locale()).SettingsLaunchAtLoginHint() }
+func SettingsLaunchAtLoginHint() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsLaunchAtLoginHint() })
+}
 
 // SettingsLaunchAtLoginHint says "Open Kacha when you log in, ready for the shortcut."
 // in the language of msgs.
@@ -410,7 +480,9 @@ func (msgs Messages) SettingsLaunchAtLoginHint() string {
 
 // SettingsPressKeysHint says "Press the keys you want, or Escape to keep the one you have."
 // in the language the app shows.
-func SettingsPressKeysHint() string { return In(i18n.Locale()).SettingsPressKeysHint() }
+func SettingsPressKeysHint() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsPressKeysHint() })
+}
 
 // SettingsPressKeysHint says "Press the keys you want, or Escape to keep the one you have."
 // in the language of msgs.
@@ -420,7 +492,9 @@ func (msgs Messages) SettingsPressKeysHint() string {
 
 // SettingsCancelShortcut says "Keep the shortcut"
 // in the language the app shows.
-func SettingsCancelShortcut() string { return In(i18n.Locale()).SettingsCancelShortcut() }
+func SettingsCancelShortcut() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsCancelShortcut() })
+}
 
 // SettingsCancelShortcut says "Keep the shortcut"
 // in the language of msgs.
@@ -430,7 +504,9 @@ func (msgs Messages) SettingsCancelShortcut() string {
 
 // TrayReadyTitle says "Kacha is in the tray"
 // in the language the app shows.
-func TrayReadyTitle() string { return In(i18n.Locale()).TrayReadyTitle() }
+func TrayReadyTitle() string {
+	return i18n.Say(func(l string) string { return In(l).TrayReadyTitle() })
+}
 
 // TrayReadyTitle says "Kacha is in the tray"
 // in the language of msgs.
@@ -442,7 +518,9 @@ func (msgs Messages) TrayReadyTitle() string {
 // in the language the app shows.
 //
 // The balloon a first launch shows.
-func TrayReadyBody(keys string) string { return In(i18n.Locale()).TrayReadyBody(keys) }
+func TrayReadyBody(keys string) string {
+	return i18n.Say(func(l string) string { return In(l).TrayReadyBody(keys) })
+}
 
 // TrayReadyBody says "Press {keys} to take a capture, or right-click the tray icon for its settings."
 // in the language of msgs.
@@ -454,7 +532,9 @@ func (msgs Messages) TrayReadyBody(keys string) string {
 
 // StripMenuBar says "Menu Bar"
 // in the language the app shows.
-func StripMenuBar() string { return In(i18n.Locale()).StripMenuBar() }
+func StripMenuBar() string {
+	return i18n.Say(func(l string) string { return In(l).StripMenuBar() })
+}
 
 // StripMenuBar says "Menu Bar"
 // in the language of msgs.
@@ -464,7 +544,9 @@ func (msgs Messages) StripMenuBar() string {
 
 // StripDock says "Dock"
 // in the language the app shows.
-func StripDock() string { return In(i18n.Locale()).StripDock() }
+func StripDock() string {
+	return i18n.Say(func(l string) string { return In(l).StripDock() })
+}
 
 // StripDock says "Dock"
 // in the language of msgs.
@@ -474,7 +556,9 @@ func (msgs Messages) StripDock() string {
 
 // StripTaskbar says "Taskbar"
 // in the language the app shows.
-func StripTaskbar() string { return In(i18n.Locale()).StripTaskbar() }
+func StripTaskbar() string {
+	return i18n.Say(func(l string) string { return In(l).StripTaskbar() })
+}
 
 // StripTaskbar says "Taskbar"
 // in the language of msgs.
@@ -484,7 +568,9 @@ func (msgs Messages) StripTaskbar() string {
 
 // SettingsCheckUpdates says "Updates"
 // in the language the app shows.
-func SettingsCheckUpdates() string { return In(i18n.Locale()).SettingsCheckUpdates() }
+func SettingsCheckUpdates() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsCheckUpdates() })
+}
 
 // SettingsCheckUpdates says "Updates"
 // in the language of msgs.
@@ -494,7 +580,9 @@ func (msgs Messages) SettingsCheckUpdates() string {
 
 // SettingsCheckUpdatesHint says "Download and install a newer version"
 // in the language the app shows.
-func SettingsCheckUpdatesHint() string { return In(i18n.Locale()).SettingsCheckUpdatesHint() }
+func SettingsCheckUpdatesHint() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsCheckUpdatesHint() })
+}
 
 // SettingsCheckUpdatesHint says "Download and install a newer version"
 // in the language of msgs.
@@ -504,7 +592,9 @@ func (msgs Messages) SettingsCheckUpdatesHint() string {
 
 // SettingsCheckUpdatesButton says "Check…"
 // in the language the app shows.
-func SettingsCheckUpdatesButton() string { return In(i18n.Locale()).SettingsCheckUpdatesButton() }
+func SettingsCheckUpdatesButton() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsCheckUpdatesButton() })
+}
 
 // SettingsCheckUpdatesButton says "Check…"
 // in the language of msgs.
@@ -514,7 +604,9 @@ func (msgs Messages) SettingsCheckUpdatesButton() string {
 
 // TrayRecord says "Record"
 // in the language the app shows.
-func TrayRecord() string { return In(i18n.Locale()).TrayRecord() }
+func TrayRecord() string {
+	return i18n.Say(func(l string) string { return In(l).TrayRecord() })
+}
 
 // TrayRecord says "Record"
 // in the language of msgs.
@@ -526,7 +618,9 @@ func (msgs Messages) TrayRecord() string {
 // in the language the app shows.
 //
 // The line over the capture while a recording picks its part.
-func RecordHint() string { return In(i18n.Locale()).RecordHint() }
+func RecordHint() string {
+	return i18n.Say(func(l string) string { return In(l).RecordHint() })
+}
 
 // RecordHint says "Drag to pick what to record · Esc to cancel"
 // in the language of msgs.
@@ -538,7 +632,9 @@ func (msgs Messages) RecordHint() string {
 
 // RecordFailed says "Kacha could not record the screen"
 // in the language the app shows.
-func RecordFailed() string { return In(i18n.Locale()).RecordFailed() }
+func RecordFailed() string {
+	return i18n.Say(func(l string) string { return In(l).RecordFailed() })
+}
 
 // RecordFailed says "Kacha could not record the screen"
 // in the language of msgs.
@@ -548,7 +644,9 @@ func (msgs Messages) RecordFailed() string {
 
 // RecordSaved says "Recording saved"
 // in the language the app shows.
-func RecordSaved() string { return In(i18n.Locale()).RecordSaved() }
+func RecordSaved() string {
+	return i18n.Say(func(l string) string { return In(l).RecordSaved() })
+}
 
 // RecordSaved says "Recording saved"
 // in the language of msgs.
@@ -560,7 +658,9 @@ func (msgs Messages) RecordSaved() string {
 // in the language the app shows.
 //
 // The title of the row that picks the shortcut starting and ending a film.
-func SettingsRecordShortcut() string { return In(i18n.Locale()).SettingsRecordShortcut() }
+func SettingsRecordShortcut() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsRecordShortcut() })
+}
 
 // SettingsRecordShortcut says "Recording shortcut"
 // in the language of msgs.
@@ -574,7 +674,9 @@ func (msgs Messages) SettingsRecordShortcut() string {
 // in the language the app shows.
 //
 // The line under the recording shortcut.
-func SettingsRecordShortcutHint() string { return In(i18n.Locale()).SettingsRecordShortcutHint() }
+func SettingsRecordShortcutHint() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsRecordShortcutHint() })
+}
 
 // SettingsRecordShortcutHint says "Press it to start a film, and again to end it."
 // in the language of msgs.
@@ -588,7 +690,9 @@ func (msgs Messages) SettingsRecordShortcutHint() string {
 // in the language the app shows.
 //
 // The tooltip of the menu bar icon while a film is being made.
-func TrayRecordingTip() string { return In(i18n.Locale()).TrayRecordingTip() }
+func TrayRecordingTip() string {
+	return i18n.Say(func(l string) string { return In(l).TrayRecordingTip() })
+}
 
 // TrayRecordingTip says "Kacha · recording, click to stop"
 // in the language of msgs.
@@ -600,7 +704,9 @@ func (msgs Messages) TrayRecordingTip() string {
 
 // TrayStopRecord says "Stop recording"
 // in the language the app shows.
-func TrayStopRecord() string { return In(i18n.Locale()).TrayStopRecord() }
+func TrayStopRecord() string {
+	return i18n.Say(func(l string) string { return In(l).TrayStopRecord() })
+}
 
 // TrayStopRecord says "Stop recording"
 // in the language of msgs.
@@ -612,7 +718,9 @@ func (msgs Messages) TrayStopRecord() string {
 // in the language the app shows.
 //
 // The balloon a recording started from a shortcut shows.
-func RecordStarted() string { return In(i18n.Locale()).RecordStarted() }
+func RecordStarted() string {
+	return i18n.Say(func(l string) string { return In(l).RecordStarted() })
+}
 
 // RecordStarted says "Recording: run the key again to stop"
 // in the language of msgs.
@@ -624,7 +732,9 @@ func (msgs Messages) RecordStarted() string {
 
 // RecordStartedTray says "Recording: press the key again, or click the icon in the tray, to stop"
 // in the language the app shows.
-func RecordStartedTray() string { return In(i18n.Locale()).RecordStartedTray() }
+func RecordStartedTray() string {
+	return i18n.Say(func(l string) string { return In(l).RecordStartedTray() })
+}
 
 // RecordStartedTray says "Recording: press the key again, or click the icon in the tray, to stop"
 // in the language of msgs.
@@ -634,7 +744,9 @@ func (msgs Messages) RecordStartedTray() string {
 
 // RecordStoppedEarly says "The film was stopped before it began"
 // in the language the app shows.
-func RecordStoppedEarly() string { return In(i18n.Locale()).RecordStoppedEarly() }
+func RecordStoppedEarly() string {
+	return i18n.Say(func(l string) string { return In(l).RecordStoppedEarly() })
+}
 
 // RecordStoppedEarly says "The film was stopped before it began"
 // in the language of msgs.

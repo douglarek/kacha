@@ -55,9 +55,9 @@ func open(t *testing.T, done func(image.Image, Choice) error) (*selector, *ui.Te
 // selectArea drags the selection a test edits.
 func selectArea(t *testing.T, tt *ui.Tester) {
 	t.Helper()
-	tt.Press(100, 100)
-	tt.Move(300, 250)
-	tt.Release(300, 250)
+	tt.Press(ui.Point{X: 100, Y: 100}, 0)
+	tt.MoveTo(ui.Point{X: 300, Y: 250})
+	tt.Release(ui.Point{X: 300, Y: 250})
 }
 
 func TestDragStartsEditing(t *testing.T) {
@@ -84,9 +84,9 @@ func TestDrawFinishesWithAnImage(t *testing.T) {
 	})
 	selectArea(t, tt)
 
-	tt.Press(150, 150)
-	tt.Move(220, 200)
-	tt.Release(220, 200)
+	tt.Press(ui.Point{X: 150, Y: 150}, 0)
+	tt.MoveTo(ui.Point{X: 220, Y: 200})
+	tt.Release(ui.Point{X: 220, Y: 200})
 	if s.board.Len() != 1 {
 		t.Fatalf("board holds %d shapes, want 1", s.board.Len())
 	}
@@ -110,7 +110,7 @@ func TestDrawFinishesWithAnImage(t *testing.T) {
 func writeText(t *testing.T, s *selector, tt *ui.Tester, pt image.Point, text string) {
 	t.Helper()
 	s.tool = editor.KindText
-	tt.ClickAt(float32(pt.X), float32(pt.Y))
+	tt.ClickAt(ui.Point{X: float32(pt.X), Y: float32(pt.Y)})
 	tt.Type(text)
 	tt.Key(0, ui.KeyEnter)
 	if s.typing {
@@ -127,12 +127,12 @@ func TestDraggingAPickedTextMovesIt(t *testing.T) {
 	tt.Advance(time.Second)
 	before := s.board.Shapes()[0].Pts[0]
 
-	tt.Press(200, 200)
+	tt.Press(ui.Point{X: 200, Y: 200}, 0)
 	if s.selected != 0 {
 		t.Fatalf("picked %d, want the text", s.selected)
 	}
-	tt.Move(240, 230)
-	tt.Release(240, 230)
+	tt.MoveTo(ui.Point{X: 240, Y: 230})
+	tt.Release(ui.Point{X: 240, Y: 230})
 
 	if s.typing {
 		t.Error("dragging the text started another one")
@@ -154,9 +154,16 @@ func TestDoubleClickingATextTypesItAgain(t *testing.T) {
 		t.Fatalf("board holds %d shapes, want the text", s.board.Len())
 	}
 
-	// A click picks the text, and a second one opens it.
-	tt.ClickAt(200, 200)
-	tt.ClickAt(200, 200)
+	// 1.0 hands the count of clicks in a row to the press, so a double click
+	// is one press that says it is the second: a click picks the text, and
+	// the press that follows it opens the text it picked.
+	tt.PressButton(ui.Point{X: 200, Y: 200}, 0, 1)
+	tt.ReleaseButton(ui.Point{X: 200, Y: 200}, 0)
+	if s.selected != 0 {
+		t.Fatalf("picked %d, want the text", s.selected)
+	}
+	tt.PressButton(ui.Point{X: 200, Y: 200}, 0, 2)
+	tt.ReleaseButton(ui.Point{X: 200, Y: 200}, 0)
 	if !s.typing {
 		t.Fatal("double clicking the text did not open it")
 	}
@@ -170,12 +177,12 @@ func TestClickingElsewhereSettlesTheText(t *testing.T) {
 	selectArea(t, tt)
 
 	s.tool = editor.KindText
-	tt.ClickAt(200, 200)
+	tt.ClickAt(ui.Point{X: 200, Y: 200})
 	tt.Type("第一句")
 	if !s.typing {
 		t.Fatal("the click did not start a text")
 	}
-	tt.ClickAt(420, 420)
+	tt.ClickAt(ui.Point{X: 420, Y: 420})
 	if s.typing {
 		t.Error("the text is still being typed after a click elsewhere")
 	}
@@ -192,8 +199,8 @@ func TestEscapeKeepsTheTextItWasEditing(t *testing.T) {
 	selectArea(t, tt)
 	writeText(t, s, tt, image.Pt(200, 200), "别动我")
 
-	tt.ClickAt(200, 200)
-	tt.ClickAt(200, 200)
+	tt.PressButton(ui.Point{X: 200, Y: 200}, 0, 2)
+	tt.ReleaseButton(ui.Point{X: 200, Y: 200}, 0)
 	if !s.typing {
 		t.Fatal("double clicking the text did not open it")
 	}
@@ -215,10 +222,10 @@ func TestClickingPlacesNumberedBadges(t *testing.T) {
 	selectArea(t, tt)
 	s.tool = editor.KindBadge
 
-	tt.Press(150, 150)
-	tt.Release(150, 150)
-	tt.Press(220, 180)
-	tt.Release(220, 180)
+	tt.Press(ui.Point{X: 150, Y: 150}, 0)
+	tt.Release(ui.Point{X: 150, Y: 150})
+	tt.Press(ui.Point{X: 220, Y: 180}, 0)
+	tt.Release(ui.Point{X: 220, Y: 180})
 
 	shapes := s.board.Shapes()
 	if len(shapes) != 2 {
@@ -239,12 +246,12 @@ func TestCroppingDropsTheShapesItLeavesOut(t *testing.T) {
 	selectArea(t, tt)
 
 	// A shape in the corner the crop leaves out, and one it keeps.
-	tt.Press(120, 110)
-	tt.Move(150, 140)
-	tt.Release(150, 140)
-	tt.Press(210, 190)
-	tt.Move(230, 210)
-	tt.Release(230, 210)
+	tt.Press(ui.Point{X: 120, Y: 110}, 0)
+	tt.MoveTo(ui.Point{X: 150, Y: 140})
+	tt.Release(ui.Point{X: 150, Y: 140})
+	tt.Press(ui.Point{X: 210, Y: 190}, 0)
+	tt.MoveTo(ui.Point{X: 230, Y: 210})
+	tt.Release(ui.Point{X: 230, Y: 210})
 	if s.board.Len() != 2 {
 		t.Fatalf("board holds %d shapes, want 2", s.board.Len())
 	}
@@ -253,10 +260,10 @@ func TestCroppingDropsTheShapesItLeavesOut(t *testing.T) {
 	if !ok {
 		t.Fatal("the toolbar has no crop tool")
 	}
-	tt.ClickAt(button.Rect.X+button.Rect.W/2, button.Rect.Y+button.Rect.H/2)
-	tt.Press(200, 180)
-	tt.Move(280, 240)
-	tt.Release(280, 240)
+	tt.ClickAt(ui.Point{X: button.Rect.X + button.Rect.W/2, Y: button.Rect.Y + button.Rect.H/2})
+	tt.Press(ui.Point{X: 200, Y: 180}, 0)
+	tt.MoveTo(ui.Point{X: 280, Y: 240})
+	tt.Release(ui.Point{X: 280, Y: 240})
 
 	if got := s.board.Len(); got != 1 {
 		t.Fatalf("board holds %d shapes, want the one the crop kept", got)
@@ -274,11 +281,11 @@ func TestCropToolKeepsTheDraggedPart(t *testing.T) {
 	if !ok {
 		t.Fatal("the toolbar has no crop tool")
 	}
-	tt.ClickAt(button.Rect.X+button.Rect.W/2, button.Rect.Y+button.Rect.H/2)
+	tt.ClickAt(ui.Point{X: button.Rect.X + button.Rect.W/2, Y: button.Rect.Y + button.Rect.H/2})
 
-	tt.Press(150, 150)
-	tt.Move(250, 220)
-	tt.Release(250, 220)
+	tt.Press(ui.Point{X: 150, Y: 150}, 0)
+	tt.MoveTo(ui.Point{X: 250, Y: 220})
+	tt.Release(ui.Point{X: 250, Y: 220})
 
 	if got, want := s.selection(), (ui.Rect{X: 150, Y: 150, W: 100, H: 70}); got != want {
 		t.Errorf("selection = %+v, want %+v", got, want)
@@ -299,9 +306,9 @@ func TestToolbarUndo(t *testing.T) {
 	s, tt := open(t, nil)
 	selectArea(t, tt)
 
-	tt.Press(150, 150)
-	tt.Move(220, 200)
-	tt.Release(220, 200)
+	tt.Press(ui.Point{X: 150, Y: 150}, 0)
+	tt.MoveTo(ui.Point{X: 220, Y: 200})
+	tt.Release(ui.Point{X: 220, Y: 200})
 	if s.board.Len() != 1 {
 		t.Fatalf("board holds %d shapes, want 1", s.board.Len())
 	}
@@ -310,7 +317,7 @@ func TestToolbarUndo(t *testing.T) {
 	if !ok {
 		t.Fatal("the toolbar has no undo button")
 	}
-	tt.ClickAt(button.Rect.X+button.Rect.W/2, button.Rect.Y+button.Rect.H/2)
+	tt.ClickAt(ui.Point{X: button.Rect.X + button.Rect.W/2, Y: button.Rect.Y + button.Rect.H/2})
 	if s.board.Len() != 0 {
 		t.Errorf("undo left %d shapes", s.board.Len())
 	}
@@ -340,7 +347,7 @@ func TestShiftDragCoversTheRegion(t *testing.T) {
 		t.Errorf("the box is %v, want %v", box, want)
 	}
 
-	tt.Move(120, 120)
+	tt.MoveTo(ui.Point{X: 120, Y: 120})
 	tt.Key(0, ui.KeyEnter)
 	if got == nil {
 		t.Fatal("nothing was delivered")
@@ -367,13 +374,13 @@ func TestTheMosaicFrameFollowsTheDrag(t *testing.T) {
 	x0, y0 := s.toWindow(area.Min)
 	x1, _ := s.toWindow(area.Max)
 	// A pointer move draws the frame the draft is in.
-	tt.Move(120, 120)
+	tt.MoveTo(ui.Point{X: 120, Y: 120})
 	if !isAccent(tt.Image().At(int((x0+x1)/2), int(y0))) {
 		t.Error("the box being dragged has no frame")
 	}
 
 	s.commitShape()
-	tt.Move(130, 130)
+	tt.MoveTo(ui.Point{X: 130, Y: 130})
 	if isAccent(tt.Image().At(int((x0+x1)/2), int(y0))) {
 		t.Error("the frame stayed after the drag")
 	}
@@ -394,11 +401,11 @@ func TestDraggingPaintsWithTheBrush(t *testing.T) {
 	if !ok {
 		t.Fatal("the toolbar has no mosaic tool")
 	}
-	tt.ClickAt(button.Rect.X+button.Rect.W/2, button.Rect.Y+button.Rect.H/2)
-	tt.Press(150, 150)
-	tt.Move(200, 180)
-	tt.Move(250, 200)
-	tt.Release(250, 200)
+	tt.ClickAt(ui.Point{X: button.Rect.X + button.Rect.W/2, Y: button.Rect.Y + button.Rect.H/2})
+	tt.Press(ui.Point{X: 150, Y: 150}, 0)
+	tt.MoveTo(ui.Point{X: 200, Y: 180})
+	tt.MoveTo(ui.Point{X: 250, Y: 200})
+	tt.Release(ui.Point{X: 250, Y: 200})
 
 	shapes := s.board.Shapes()
 	if len(shapes) != 1 {
@@ -472,8 +479,8 @@ func TestPickCancelsWithEscape(t *testing.T) {
 
 func TestClickSelectsTheWholeScreen(t *testing.T) {
 	s, tt := open(t, nil)
-	tt.Press(120, 120)
-	tt.Release(120, 120)
+	tt.Press(ui.Point{X: 120, Y: 120}, 0)
+	tt.Release(ui.Point{X: 120, Y: 120})
 
 	if s.phase != phaseEdit {
 		t.Fatal("a click did not start the editor")
@@ -495,8 +502,8 @@ func TestClickSelectsTheWindowUnderThePointer(t *testing.T) {
 	tt := ui.NewTester(s.view, 600, 400)
 
 	// The window covers 100,50 to 300,200 in the window's DIPs.
-	tt.Press(150, 120)
-	tt.Release(150, 120)
+	tt.Press(ui.Point{X: 150, Y: 120}, 0)
+	tt.Release(ui.Point{X: 150, Y: 120})
 
 	if s.phase != phaseEdit {
 		t.Fatal("the click did not start the editor")
@@ -515,7 +522,7 @@ func TestTipsShowOnHover(t *testing.T) {
 	if !ok {
 		t.Fatal("the toolbar has no mosaic tool")
 	}
-	tt.Move(button.Rect.X+button.Rect.W/2, button.Rect.Y+button.Rect.H/2)
+	tt.MoveTo(ui.Point{X: button.Rect.X + button.Rect.W/2, Y: button.Rect.Y + button.Rect.H/2})
 	tt.Advance(editor.TipDelay + 100*time.Millisecond)
 
 	if got := tt.Image().Pix; bytes.Equal(before, got) {
@@ -539,9 +546,9 @@ func TestRenderEditor(t *testing.T) {
 	}, func(img image.Image, _ Choice) error { delivered = img; return nil })
 	tt := ui.NewTester(s.view, 1000, 640)
 
-	tt.Press(120, 110)
-	tt.Move(700, 530)
-	tt.Release(700, 530)
+	tt.Press(ui.Point{X: 120, Y: 110}, 0)
+	tt.MoveTo(ui.Point{X: 700, Y: 530})
+	tt.Release(ui.Point{X: 700, Y: 530})
 
 	steps := []struct {
 		kind editor.Kind
@@ -557,18 +564,18 @@ func TestRenderEditor(t *testing.T) {
 		if !ok {
 			t.Fatalf("the toolbar has no %v", step.kind)
 		}
-		tt.ClickAt(button.Rect.X+button.Rect.W/2, button.Rect.Y+button.Rect.H/2)
-		tt.Press(step.from[0], step.from[1])
-		tt.Move(step.to[0], step.to[1])
-		tt.Release(step.to[0], step.to[1])
+		tt.ClickAt(ui.Point{X: button.Rect.X + button.Rect.W/2, Y: button.Rect.Y + button.Rect.H/2})
+		tt.Press(ui.Point{X: step.from[0], Y: step.from[1]}, 0)
+		tt.MoveTo(ui.Point{X: step.to[0], Y: step.to[1]})
+		tt.Release(ui.Point{X: step.to[0], Y: step.to[1]})
 	}
 
 	text, ok := s.bar.Tool(editor.KindText)
 	if !ok {
 		t.Fatal("the toolbar has no text tool")
 	}
-	tt.ClickAt(text.Rect.X+text.Rect.W/2, text.Rect.Y+text.Rect.H/2)
-	tt.ClickAt(455, 285)
+	tt.ClickAt(ui.Point{X: text.Rect.X + text.Rect.W/2, Y: text.Rect.Y + text.Rect.H/2})
+	tt.ClickAt(ui.Point{X: 455, Y: 285})
 	tt.Type("改这里")
 	tt.Key(0, ui.KeyEnter)
 
@@ -577,13 +584,13 @@ func TestRenderEditor(t *testing.T) {
 	if !ok {
 		t.Fatal("the toolbar has no number tool")
 	}
-	tt.ClickAt(badge.Rect.X+badge.Rect.W/2, badge.Rect.Y+badge.Rect.H/2)
-	tt.ClickAt(462, 150)
-	tt.ClickAt(545, 268)
+	tt.ClickAt(ui.Point{X: badge.Rect.X + badge.Rect.W/2, Y: badge.Rect.Y + badge.Rect.H/2})
+	tt.ClickAt(ui.Point{X: 462, Y: 150})
+	tt.ClickAt(ui.Point{X: 545, Y: 268})
 
 	// Rest on a button, so that its tip shows in the picture.
 	if button, ok := s.bar.Tool(editor.KindMosaic); ok {
-		tt.Move(button.Rect.X+button.Rect.W/2, button.Rect.Y+button.Rect.H/2)
+		tt.MoveTo(ui.Point{X: button.Rect.X + button.Rect.W/2, Y: button.Rect.Y + button.Rect.H/2})
 		tt.Advance(editor.TipDelay + 100*time.Millisecond)
 	}
 	if err := writePNG(out, tt.Image()); err != nil {
@@ -619,7 +626,7 @@ func pickEmoji(t *testing.T, s *selector, tt *ui.Tester, index int) string {
 	if !ok {
 		t.Fatal("the toolbar has no emoji tool")
 	}
-	tt.ClickAt(button.Rect.X+button.Rect.W/2, button.Rect.Y+button.Rect.H/2)
+	tt.ClickAt(ui.Point{X: button.Rect.X + button.Rect.W/2, Y: button.Rect.Y + button.Rect.H/2})
 	if !s.pickerOpen {
 		t.Fatal("the emoji tool showed no panel")
 	}
@@ -627,7 +634,7 @@ func pickEmoji(t *testing.T, s *selector, tt *ui.Tester, index int) string {
 		t.Fatalf("the panel holds %d emoji", len(s.picker.Buttons))
 	}
 	cell := s.picker.Buttons[index]
-	tt.ClickAt(cell.Rect.X+cell.Rect.W/2, cell.Rect.Y+cell.Rect.H/2)
+	tt.ClickAt(ui.Point{X: cell.Rect.X + cell.Rect.W/2, Y: cell.Rect.Y + cell.Rect.H/2})
 	if s.pickerOpen {
 		t.Error("picking an emoji left the panel open")
 	}
@@ -676,12 +683,12 @@ func TestDraggingAnEmojiMovesIt(t *testing.T) {
 
 	// Two capture pixels a DIP: the middle of the selection, where the emoji
 	// was put, is 200,175 in the window's DIPs.
-	tt.Press(200, 175)
+	tt.Press(ui.Point{X: 200, Y: 175}, 0)
 	if s.selected != 0 {
 		t.Fatalf("picked %d, want the emoji", s.selected)
 	}
-	tt.Move(240, 215)
-	tt.Release(240, 215)
+	tt.MoveTo(ui.Point{X: 240, Y: 215})
+	tt.Release(ui.Point{X: 240, Y: 215})
 
 	if s.board.Len() != 1 {
 		t.Errorf("board holds %d shapes, want the emoji alone", s.board.Len())
@@ -701,12 +708,12 @@ func TestDraggingACornerResizesAnEmoji(t *testing.T) {
 
 	// The bottom right corner of the emoji, which the middle click picked.
 	box := s.pickedBox(s.board.Shapes()[0])
-	tt.Press(box.X+box.W, box.Y+box.H)
+	tt.Press(ui.Point{X: box.X + box.W, Y: box.Y + box.H}, 0)
 	if !s.resizingEmoji {
 		t.Fatal("a corner of the emoji started no resize")
 	}
-	tt.Move(box.X+box.W+60, box.Y+box.H+60)
-	tt.Release(box.X+box.W+60, box.Y+box.H+60)
+	tt.MoveTo(ui.Point{X: box.X + box.W + 60, Y: box.Y + box.H + 60})
+	tt.Release(ui.Point{X: box.X + box.W + 60, Y: box.Y + box.H + 60})
 
 	if s.resizingEmoji {
 		t.Error("the resize went on after the pointer came up")
@@ -726,7 +733,7 @@ func TestTheEmojiButtonPutsItsPanelAway(t *testing.T) {
 	if !ok {
 		t.Fatal("the toolbar has no emoji tool")
 	}
-	at := func() { tt.ClickAt(button.Rect.X+button.Rect.W/2, button.Rect.Y+button.Rect.H/2) }
+	at := func() { tt.ClickAt(ui.Point{X: button.Rect.X + button.Rect.W/2, Y: button.Rect.Y + button.Rect.H/2}) }
 
 	at()
 	if !s.pickerOpen {
@@ -749,7 +756,7 @@ func TestEscapeClosesTheEmojiPanel(t *testing.T) {
 	if !ok {
 		t.Fatal("the toolbar has no emoji tool")
 	}
-	tt.ClickAt(button.Rect.X+button.Rect.W/2, button.Rect.Y+button.Rect.H/2)
+	tt.ClickAt(ui.Point{X: button.Rect.X + button.Rect.W/2, Y: button.Rect.Y + button.Rect.H/2})
 	if !s.pickerOpen {
 		t.Fatal("the emoji tool showed no panel")
 	}
@@ -819,8 +826,8 @@ func TestTextToolWritesAnAnnotation(t *testing.T) {
 	if !ok {
 		t.Fatal("the toolbar has no text tool")
 	}
-	tt.ClickAt(button.Rect.X+button.Rect.W/2, button.Rect.Y+button.Rect.H/2)
-	tt.ClickAt(160, 160)
+	tt.ClickAt(ui.Point{X: button.Rect.X + button.Rect.W/2, Y: button.Rect.Y + button.Rect.H/2})
+	tt.ClickAt(ui.Point{X: 160, Y: 160})
 	if !s.typing {
 		t.Fatal("the text field did not open")
 	}
@@ -849,8 +856,8 @@ func TestWindowKeepsItsCorners(t *testing.T) {
 	}, nil)
 	tt := ui.NewTester(s.view, 600, 400)
 
-	tt.Press(150, 120)
-	tt.Release(150, 120)
+	tt.Press(ui.Point{X: 150, Y: 120}, 0)
+	tt.Release(ui.Point{X: 150, Y: 120})
 	if s.phase != phaseEdit {
 		t.Fatal("the click did not start the editor")
 	}
@@ -870,16 +877,16 @@ func TestToolbarMoves(t *testing.T) {
 		Place:  mygo.Rectangle{Width: 1000, Height: 640},
 	}, nil)
 	tt := ui.NewTester(s.view, 1000, 640)
-	tt.Press(120, 110)
-	tt.Move(700, 530)
-	tt.Release(700, 530)
+	tt.Press(ui.Point{X: 120, Y: 110}, 0)
+	tt.MoveTo(ui.Point{X: 700, Y: 530})
+	tt.Release(ui.Point{X: 700, Y: 530})
 
 	before := s.bar.Rect
 	// The bar's padding is a handle: no button is there.
 	handle := image.Pt(int(before.X+2), int(before.Y+2))
-	tt.Press(float32(handle.X), float32(handle.Y))
-	tt.Move(float32(handle.X)+100, float32(handle.Y)-80)
-	tt.Release(float32(handle.X)+100, float32(handle.Y)-80)
+	tt.Press(ui.Point{X: float32(handle.X), Y: float32(handle.Y)}, 0)
+	tt.MoveTo(ui.Point{X: float32(handle.X) + 100, Y: float32(handle.Y) - 80})
+	tt.Release(ui.Point{X: float32(handle.X) + 100, Y: float32(handle.Y) - 80})
 
 	if s.board.Len() != 0 {
 		t.Errorf("dragging the toolbar drew %d shapes", s.board.Len())
@@ -900,8 +907,8 @@ func TestMenuBarIsClickable(t *testing.T) {
 	}, nil)
 	tt := ui.NewTester(s.view, 600, 400)
 
-	tt.Press(300, 10)
-	tt.Release(300, 10)
+	tt.Press(ui.Point{X: 300, Y: 10}, 0)
+	tt.Release(ui.Point{X: 300, Y: 10})
 
 	if s.phase != phaseEdit {
 		t.Fatal("the click did not start the editor")
@@ -922,12 +929,12 @@ func TestDraggingAnEdgeResizesTheSelection(t *testing.T) {
 	// Grab the right edge, halfway down the selection.
 	right := before.X + before.W
 	mid := before.Y + before.H/2
-	tt.Press(right, mid)
+	tt.Press(ui.Point{X: right, Y: mid}, 0)
 	if s.resizing == 0 {
 		t.Fatal("the right edge did not start a resize")
 	}
-	tt.Move(right-60, mid)
-	tt.Release(right-60, mid)
+	tt.MoveTo(ui.Point{X: right - 60, Y: mid})
+	tt.Release(ui.Point{X: right - 60, Y: mid})
 
 	if got := s.selection(); got.W != before.W-60 {
 		t.Errorf("width = %g, want %g", got.W, before.W-60)
@@ -944,9 +951,9 @@ func TestResizingKeepsAnnotationsInPlace(t *testing.T) {
 	s, tt := open(t, nil)
 	selectArea(t, tt)
 
-	tt.Press(150, 150)
-	tt.Move(220, 200)
-	tt.Release(220, 200)
+	tt.Press(ui.Point{X: 150, Y: 150}, 0)
+	tt.MoveTo(ui.Point{X: 220, Y: 200})
+	tt.Release(ui.Point{X: 220, Y: 200})
 	if s.board.Len() != 1 {
 		t.Fatal("no shape to keep")
 	}
@@ -955,9 +962,9 @@ func TestResizingKeepsAnnotationsInPlace(t *testing.T) {
 	sel := s.selection()
 	left := sel.X
 	mid := sel.Y + sel.H/2
-	tt.Press(left, mid)
-	tt.Move(left+40, mid)
-	tt.Release(left+40, mid)
+	tt.Press(ui.Point{X: left, Y: mid}, 0)
+	tt.MoveTo(ui.Point{X: left + 40, Y: mid})
+	tt.Release(ui.Point{X: left + 40, Y: mid})
 
 	// The capture moved 40 DIPs, so the shape moved back by as many pixels.
 	if got, want := s.board.Shapes()[0].Pts[0].X, before.X-80; got != want {
@@ -1008,8 +1015,8 @@ func TestPickTakesTheWindowClicked(t *testing.T) {
 	tt := ui.NewTester(s.view, 600, 400)
 
 	// The window covers 100,50 to 300,200 in the window's DIPs.
-	tt.Press(150, 120)
-	tt.Release(150, 120)
+	tt.Press(ui.Point{X: 150, Y: 120}, 0)
+	tt.Release(ui.Point{X: 150, Y: 120})
 
 	if want := (region.Rect{X: 100, Y: 50, W: 200, H: 150}); s.picked != want {
 		t.Errorf("picked %+v, want the window at %+v", s.picked, want)

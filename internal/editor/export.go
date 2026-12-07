@@ -3,6 +3,7 @@ package editor
 import (
 	"image"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -11,8 +12,8 @@ import (
 func Render(img image.Image, board *Board, mosaic *Mosaic) *image.RGBA {
 	bounds := img.Bounds()
 	bitmap := ui.NewBitmap(img)
-	return ui.Render(func(c *ui.Context) {
-		ui.Box(c).Fill().Draw(func(p *ui.Painter, box ui.Rect) {
+	return ui.Render(func() {
+		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill)).Draw(func(p *ui.Painter, box ui.Rect) {
 			p.Image(bitmap, box, ui.FillBox)
 			Paint(p, board.Shapes(), mosaic, 1, ui.Rect{})
 		})

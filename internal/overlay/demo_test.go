@@ -58,16 +58,16 @@ func TestRecordDemo(t *testing.T) {
 		fromX, fromY := lastPointer(t, s)
 		for i := 1; i <= steps; i++ {
 			f := float32(i) / float32(steps)
-			tt.Move(fromX+(x-fromX)*f, fromY+(y-fromY)*f)
+			tt.MoveTo(ui.Point{X: fromX + (x-fromX)*f, Y: fromY + (y-fromY)*f})
 			shot(1)
 		}
 	}
 	click := func(x, y float32) {
-		tt.Move(x, y)
+		tt.MoveTo(ui.Point{X: x, Y: y})
 		shot(1)
-		tt.Press(x, y)
+		tt.Press(ui.Point{X: x, Y: y}, 0)
 		shot(1)
-		tt.Release(x, y)
+		tt.Release(ui.Point{X: x, Y: y})
 		shot(2)
 	}
 	tool := func(kind editor.Kind) {
@@ -86,18 +86,18 @@ func TestRecordDemo(t *testing.T) {
 
 	tool(editor.KindRect)
 	move(320, 200, 8)
-	tt.Press(320, 200)
+	tt.Press(ui.Point{X: 320, Y: 200}, 0)
 	shot(1)
 	move(500, 330, 12)
-	tt.Release(500, 330)
+	tt.Release(ui.Point{X: 500, Y: 330})
 	shot(3)
 
 	tool(editor.KindArrow)
 	move(330, 460, 8)
-	tt.Press(330, 460)
+	tt.Press(ui.Point{X: 330, Y: 460}, 0)
 	shot(1)
 	move(620, 390, 10)
-	tt.Release(620, 390)
+	tt.Release(ui.Point{X: 620, Y: 390})
 	shot(3)
 
 	tool(editor.KindBadge)
@@ -108,10 +108,10 @@ func TestRecordDemo(t *testing.T) {
 	// Across the edge of the album art and the rectangle, where the squares
 	// of the mosaic show.
 	move(420, 150, 8)
-	tt.Press(420, 150)
+	tt.Press(ui.Point{X: 420, Y: 150}, 0)
 	shot(1)
 	move(540, 260, 8)
-	tt.Release(540, 260)
+	tt.Release(ui.Point{X: 540, Y: 260})
 	shot(4)
 
 	tool(editor.KindEmoji)
@@ -126,10 +126,10 @@ func TestRecordDemo(t *testing.T) {
 	// The selection is the window the demo clicked first, whose middle is
 	// where the emoji lands.
 	move(500, 320, 5)
-	tt.Press(500, 320)
+	tt.Press(ui.Point{X: 500, Y: 320}, 0)
 	shot(1)
 	move(650, 430, 5)
-	tt.Release(650, 430)
+	tt.Release(ui.Point{X: 650, Y: 430})
 	shot(3)
 
 	button, ok := s.bar.Button(editor.CommandCopy)
@@ -138,7 +138,7 @@ func TestRecordDemo(t *testing.T) {
 	}
 	move(button.Rect.X+button.Rect.W/2, button.Rect.Y+button.Rect.H/2, 10)
 	shot(4)
-	tt.ClickAt(button.Rect.X+button.Rect.W/2, button.Rect.Y+button.Rect.H/2)
+	tt.ClickAt(ui.Point{X: button.Rect.X + button.Rect.W/2, Y: button.Rect.Y + button.Rect.H/2})
 	shot(2)
 }
 

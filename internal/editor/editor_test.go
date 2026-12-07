@@ -5,15 +5,16 @@ import (
 	"image/color"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
 // paintInto renders shapes over a blank capture and returns the frame.
 func paintInto(t *testing.T, size image.Point, shapes []Shape, dips float32, dst ui.Rect) *image.RGBA {
 	t.Helper()
-	return ui.Render(func(c *ui.Context) {
-		ui.Box(c).Fill().Draw(func(p *ui.Painter, box ui.Rect) {
-			p.Fill(box, ui.RGB(20, 20, 24), 0)
+	return ui.Render(func() {
+		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill)).Draw(func(p *ui.Painter, box ui.Rect) {
+			p.Fill(box, s.RGB(20, 20, 24), 0)
 			Paint(p, shapes, nil, dips, dst)
 		})
 	}, size.X, size.Y, 1)
@@ -24,8 +25,8 @@ func paintInto(t *testing.T, size image.Point, shapes []Shape, dips float32, dst
 func paintMosaicInto(t *testing.T, img image.Image, shapes []Shape) *image.RGBA {
 	t.Helper()
 	mosaic := NewMosaic(img)
-	return ui.Render(func(c *ui.Context) {
-		ui.Box(c).Fill().Draw(func(p *ui.Painter, box ui.Rect) {
+	return ui.Render(func() {
+		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill)).Draw(func(p *ui.Painter, box ui.Rect) {
 			p.Image(ui.NewBitmap(img), box, ui.FillBox)
 			Paint(p, shapes, mosaic, 1, ui.Rect{})
 		})
@@ -47,7 +48,7 @@ func shades(w, h int) *image.RGBA {
 func TestPaintPlacesAStrokeWhereItWasDrawn(t *testing.T) {
 	shape := Shape{
 		Kind:  KindRect,
-		Color: ui.RGB(240, 68, 56),
+		Color: s.RGB(240, 68, 56),
 		Width: 4,
 		Pts:   []image.Point{{X: 100, Y: 100}, {X: 200, Y: 200}},
 	}
@@ -71,7 +72,7 @@ func TestPaintPlacesAStrokeWhereItWasDrawn(t *testing.T) {
 func TestPaintAtFullSize(t *testing.T) {
 	shape := Shape{
 		Kind:  KindRect,
-		Color: ui.RGB(240, 68, 56),
+		Color: s.RGB(240, 68, 56),
 		Width: 4,
 		Pts:   []image.Point{{X: 10, Y: 10}, {X: 40, Y: 30}},
 	}
@@ -95,7 +96,7 @@ func TestNextBadgeNumbersWhatTheBoardHolds(t *testing.T) {
 	badge := func(n string) Shape {
 		return Shape{
 			Kind:  KindBadge,
-			Color: ui.RGB(240, 68, 56),
+			Color: s.RGB(240, 68, 56),
 			Width: 24,
 			Pts:   []image.Point{{X: 10, Y: 10}},
 			Text:  n,
@@ -114,7 +115,7 @@ func TestNextBadgeNumbersWhatTheBoardHolds(t *testing.T) {
 func TestPaintBadgeFillsACircleWithItsNumber(t *testing.T) {
 	shape := Shape{
 		Kind:  KindBadge,
-		Color: ui.RGB(240, 68, 56),
+		Color: s.RGB(240, 68, 56),
 		Width: 24,
 		Pts:   []image.Point{{X: 32, Y: 32}},
 		Text:  "1",
@@ -136,13 +137,13 @@ func TestTakeLiftsAShapeOut(t *testing.T) {
 	var b Board
 	b.Add(Shape{
 		Kind:  KindRect,
-		Color: ui.RGB(240, 68, 56),
+		Color: s.RGB(240, 68, 56),
 		Width: 4,
 		Pts:   []image.Point{{X: 0, Y: 0}, {X: 10, Y: 10}},
 	})
 	b.Add(Shape{
 		Kind:  KindText,
-		Color: ui.RGB(240, 68, 56),
+		Color: s.RGB(240, 68, 56),
 		Width: 24,
 		Pts:   []image.Point{{X: 5, Y: 5}},
 		Text:  "嗨",
@@ -165,9 +166,9 @@ func TestTakeLiftsAShapeOut(t *testing.T) {
 
 func TestKeepDropsWhatTheCropLeftOut(t *testing.T) {
 	var b Board
-	inside := Shape{Kind: KindRect, Color: ui.RGB(240, 68, 56), Width: 2, Pts: []image.Point{{X: 10, Y: 10}, {X: 40, Y: 40}}}
-	outside := Shape{Kind: KindRect, Color: ui.RGB(240, 68, 56), Width: 2, Pts: []image.Point{{X: 200, Y: 200}, {X: 240, Y: 240}}}
-	text := Shape{Kind: KindEmoji, Color: ui.RGB(240, 68, 56), Width: 24, Pts: []image.Point{{X: 60, Y: 60}}, Text: "😀"}
+	inside := Shape{Kind: KindRect, Color: s.RGB(240, 68, 56), Width: 2, Pts: []image.Point{{X: 10, Y: 10}, {X: 40, Y: 40}}}
+	outside := Shape{Kind: KindRect, Color: s.RGB(240, 68, 56), Width: 2, Pts: []image.Point{{X: 200, Y: 200}, {X: 240, Y: 240}}}
+	text := Shape{Kind: KindEmoji, Color: s.RGB(240, 68, 56), Width: 24, Pts: []image.Point{{X: 60, Y: 60}}, Text: "😀"}
 	b.Add(inside)
 	b.Add(outside)
 	b.Add(text)

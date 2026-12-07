@@ -10,6 +10,7 @@ import (
 	"math"
 	"os"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -75,9 +76,9 @@ func draw(src, dst string, cut cutter) error {
 	if w, h := svg.Size(); w > 0 && h > 0 {
 		width, height = int(w+0.5), int(h+0.5)
 	}
-	frame := ui.Render(func(c *ui.Context) {
+	frame := ui.Render(func() {
 		// Not filled: what the SVG leaves empty stays transparent.
-		ui.Box(c).Grow(1).Draw(func(p *ui.Painter, r ui.Rect) {
+		ui.Box().Style(s.Grow(1)).Draw(func(p *ui.Painter, r ui.Rect) {
 			p.Image(svg, r, ui.FillBox)
 		})
 	}, width, height, 1)

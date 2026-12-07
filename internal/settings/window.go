@@ -9,6 +9,7 @@ import (
 	"github.com/douglarek/kacha/locales"
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/plugins/updater"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -32,7 +33,29 @@ var (
 	picking   string
 	stopWatch func()
 	onApply   func(Settings)
+	// gen versions what the window shows: the settings it builds inside
+	// ui.DynamicOn read it, and are made anew when touch bumps it, as the
+	// view itself runs once.
+	gen *ui.Signal[uint64]
+	// launchAtLogin is the login item the switch binds, kept in step with
+	// value.LaunchAtLogin.
+	launchAtLogin *ui.Signal[bool]
 )
+
+// initView makes the state the window's tree follows.
+func initView() {
+	gen = ui.NewSignal(uint64(0))
+	launchAtLogin = ui.NewSignal(value.LaunchAtLogin)
+}
+
+// touch marks the settings the window shows out of date, which the next
+// frame builds again. It runs on the window's thread.
+func touch() {
+	if gen == nil {
+		initView()
+	}
+	gen.Update(func(n uint64) uint64 { return n + 1 })
+}
 
 // Show opens the window of the settings, or brings the open one forward.
 // apply runs with the new settings whenever the user changes one.
@@ -50,6 +73,7 @@ func Show(apply func(Settings)) {
 	// The user may have turned the login item off in System Settings.
 	value.LaunchAtLogin = LaunchAtLogin()
 	picking = ""
+	initView()
 	win = mygo.NewWindow(mygo.WindowOptions{
 		Title:   locales.SettingsTitle(),
 		Width:   460,
@@ -70,79 +94,85 @@ func Show(apply func(Settings)) {
 	macwin.Activate(win)
 }
 
-// view draws the settings. The keys of a shortcut being picked come from
-// WatchKeys, which the app itself cannot take before the field does.
-func view(c *ui.Context) {
-	t := c.Theme()
-	ui.Column(c).Fill().Padding(20).Children(func() {
-		ui.Column(c).Background(t.Surface).Radius(12).Border(1, t.Border).Children(func() {
-			row(c, t, locales.SettingsLaunchAtLogin(), locales.SettingsLaunchAtLoginHint(), func() {
-				if ui.Switch(c, &value.LaunchAtLogin).Changed() {
-					save()
+// view makes the settings: it runs once, so the rows read the state again
+// when touch marks it changed. The colors are the theme's tokens, which
+// follow the light and the dark as the window paints. The keys of a shortcut
+// being picked come from WatchKeys, which the app itself cannot take before
+// the field does.
+func view() {
+	if gen == nil {
+		initView()
+	}
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(20)).Children(func() {
+		ui.Column().Style(s.Background(s.Palette.Surface), s.Radius(12), s.BorderWidth(1), s.BorderColor(s.Palette.Border)).Children(func() {
+			ui.DynamicOn(gen.Get, func(uint64) {
+				row(locales.SettingsLaunchAtLogin(), locales.SettingsLaunchAtLoginHint(), func() {
+					ui.Switch(launchAtLogin, "").OnChange(func() {
+						value.LaunchAtLogin = launchAtLogin.Get()
+						save()
+					})
+				})
+				divider()
+				hint := locales.SettingsShortcutHint()
+				if picking == "capture" {
+					hint = locales.SettingsPressKeysHint()
 				}
-			})
-			divider(c, t)
-			hint := locales.SettingsShortcutHint()
-			if picking == "capture" {
-				hint = locales.SettingsPressKeysHint()
-			}
-			row(c, t, locales.SettingsShortcut(), hint, func() {
-				shortcutField(c, t, "capture")
-			})
-			divider(c, t)
-			hint = locales.SettingsRecordShortcutHint()
-			if picking == "record" {
-				hint = locales.SettingsPressKeysHint()
-			}
-			row(c, t, locales.SettingsRecordShortcut(), hint, func() {
-				shortcutField(c, t, "record")
-			})
-			divider(c, t)
-			row(c, t, locales.SettingsCheckUpdates(), locales.SettingsCheckUpdatesHint(), func() {
-				ui.Button(c, locales.SettingsCheckUpdatesButton()).OnClick(updater.CheckForUpdates)
+				row(locales.SettingsShortcut(), hint, func() {
+					shortcutField("capture")
+				})
+				divider()
+				hint = locales.SettingsRecordShortcutHint()
+				if picking == "record" {
+					hint = locales.SettingsPressKeysHint()
+				}
+				row(locales.SettingsRecordShortcut(), hint, func() {
+					shortcutField("record")
+				})
+				divider()
+				row(locales.SettingsCheckUpdates(), locales.SettingsCheckUpdatesHint(), func() {
+					ui.Button(locales.SettingsCheckUpdatesButton()).OnClick(updater.CheckForUpdates)
+				})
 			})
 		})
 	})
 }
 
 // row draws a line of the settings: what it is and says, and its control.
-func row(c *ui.Context, t *ui.Theme, title, hint string, control func()) {
-	ui.Row(c).Padding(16, 13).Gap(16).AlignItems(ui.Center).Children(func() {
-		ui.Column(c).Grow(1).Gap(3).Children(func() {
-			ui.Text(c, title).FontSize(13)
-			ui.Text(c, hint).FontSize(11).TextColor(t.TextMuted)
+func row(title, hint string, control func()) {
+	ui.Row().Style(s.Padding(16, 13), s.Gap(16), s.Align(s.Center)).Children(func() {
+		ui.Column().Style(s.Grow(1), s.Gap(3)).Children(func() {
+			ui.Text(title).Style(s.FontSize(13))
+			ui.Text(hint).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
 		})
 		control()
 	})
 }
 
 // divider draws the line between the rows.
-func divider(c *ui.Context, t *ui.Theme) {
-	ui.Box(c).FillWidth().Height(1).Background(t.Border)
+func divider() {
+	ui.Box().Style(s.Width(s.Fill), s.Height(1), s.Background(s.Palette.Border))
 }
 
 // shortcutField draws the shortcut, or the empty field that waits for a new
 // one, which a click empties and the keys fill.
-func shortcutField(c *ui.Context, t *ui.Theme, which string) {
+func shortcutField(which string) {
 	if picking == which {
-		field := ui.Box(c).Width(fieldWidth()).Height(fieldHeight).
-			Background(t.Background).Border(2, t.Accent).Radius(7)
+		field := ui.Box().Style(s.Width(fieldWidth()), s.Height(fieldHeight), s.Background(s.Palette.Background), s.BorderWidth(2), s.BorderColor(s.Palette.Accent), s.Radius(7))
 		field.Children(func() {
-			ui.Row(c).Fill().Justify(ui.Center).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, locales.SettingsPressKeys()).FontSize(10).TextColor(t.TextMuted)
+			ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Justify(s.Center), s.Align(s.Center)).Children(func() {
+				ui.Text(locales.SettingsPressKeys()).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 			})
 			// The corner gives up the new shortcut, as Escape does.
-			ui.Box(c).Absolute().Top(-7).Right(-7).Width(18).Height(18).Radius(9).
-				Background(t.Surface).Border(1, t.Border).
+			ui.Box().Style(s.Position(s.Absolute), s.Top(-7), s.Right(-7), s.Width(18), s.Height(18), s.Radius(9), s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border)).
 				OnClick(cancelRecording).Tooltip(locales.SettingsCancelShortcut()).Children(func() {
-				ui.Row(c).Fill().Justify(ui.Center).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, "×").FontSize(11).TextColor(t.TextMuted)
+				ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Justify(s.Center), s.Align(s.Center)).Children(func() {
+					ui.Text("×").Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
 				})
 			})
 		})
 		return
 	}
-	ui.Button(c, shortcutKeys(shortcutOf(which))).Width(fieldWidth()).OnClick(func() { startRecording(which) })
+	ui.Button(shortcutKeys(shortcutOf(which))).Style(s.Width(fieldWidth())).OnClick(func() { startRecording(which) })
 }
 
 // The field of the shortcut is as large as the button of the shortcut, and
@@ -164,6 +194,7 @@ func fieldWidth() float32 {
 func startRecording(which string) {
 	picking = which
 	stopShortcut()
+	touch()
 	stopWatch = WatchKeys(func(combo string, escape bool) bool {
 		if !pick(combo, escape) {
 			return false
@@ -241,7 +272,7 @@ func valid(combo string) bool {
 // redraw draws the window anew, as the settings changed under the keys.
 func redraw() {
 	if win != nil {
-		win.Invalidate()
+		win.Update(touch)
 	}
 }
 

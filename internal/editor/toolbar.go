@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/douglarek/kacha/locales"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -34,7 +35,7 @@ const (
 type Action struct {
 	Kind    ActionKind
 	Tool    Kind
-	Color   ui.Color
+	Color   s.Color
 	Width   float32
 	Emoji   string
 	Command Command
@@ -43,7 +44,7 @@ type Action struct {
 // State is what the toolbar shows as chosen.
 type State struct {
 	Tool    Kind
-	Color   ui.Color
+	Color   s.Color
 	Width   float32
 	CanUndo bool
 	CanRedo bool
@@ -58,13 +59,13 @@ type Tool struct {
 }
 
 // Colors are the colors a shape can have, in the order the toolbar shows.
-func Colors() []ui.Color {
-	return []ui.Color{
-		ui.RGB(240, 68, 56),
-		ui.RGB(250, 146, 21),
-		ui.RGB(247, 201, 52),
-		ui.RGB(52, 199, 89),
-		ui.RGB(48, 129, 240),
+func Colors() []s.Color {
+	return []s.Color{
+		s.RGB(240, 68, 56),
+		s.RGB(250, 146, 21),
+		s.RGB(247, 201, 52),
+		s.RGB(52, 199, 89),
+		s.RGB(48, 129, 240),
 	}
 }
 
@@ -130,7 +131,7 @@ type Button struct {
 	Rect   ui.Rect
 	Action Action
 	Icon   *ui.SVG
-	Color  ui.Color
+	Color  s.Color
 	// Text is drawn in place of an icon: the emoji a button stands for.
 	Text     string
 	Active   bool
@@ -293,26 +294,26 @@ var ForcedTheme int
 
 // Look is the colors of the toolbar, by the theme the desktop asks for.
 type Look struct {
-	Face, Ink, Lit, Muted, Ring, Shadow ui.Color
+	Face, Ink, Lit, Muted, Ring, Shadow s.Color
 }
 
 // Looks are the toolbar in a light and in a dark desktop.
 var (
 	LightLook = Look{
-		Face:   ui.RGBA(252, 252, 253, 0.96),
-		Ink:    ui.RGB(28, 28, 32),
-		Lit:    ui.RGBA(0, 0, 0, 0.07),
-		Muted:  ui.RGBA(0, 0, 0, 0.28),
-		Ring:   ui.RGB(255, 255, 255),
-		Shadow: ui.RGBA(0, 0, 0, 0.18),
+		Face:   s.RGBA(252, 252, 253, 0.96),
+		Ink:    s.RGB(28, 28, 32),
+		Lit:    s.RGBA(0, 0, 0, 0.07),
+		Muted:  s.RGBA(0, 0, 0, 0.28),
+		Ring:   s.RGB(255, 255, 255),
+		Shadow: s.RGBA(0, 0, 0, 0.18),
 	}
 	DarkLook = Look{
-		Face:   ui.RGBA(24, 24, 28, 0.94),
-		Ink:    ui.RGB(255, 255, 255),
-		Lit:    ui.RGBA(255, 255, 255, 0.14),
-		Muted:  ui.RGBA(255, 255, 255, 0.30),
-		Ring:   ui.RGB(255, 255, 255),
-		Shadow: ui.RGBA(0, 0, 0, 0.35),
+		Face:   s.RGBA(24, 24, 28, 0.94),
+		Ink:    s.RGB(255, 255, 255),
+		Lit:    s.RGBA(255, 255, 255, 0.14),
+		Muted:  s.RGBA(255, 255, 255, 0.30),
+		Ring:   s.RGB(255, 255, 255),
+		Shadow: s.RGBA(0, 0, 0, 0.35),
 	}
 )
 
@@ -336,14 +337,15 @@ const TipDelay = 400 * time.Millisecond
 // has no room below, kept inside box.
 func DrawTip(p *ui.Painter, anchor ui.Rect, text string, box ui.Rect) {
 	const size, padX, padY = float32(12), float32(8), float32(6)
-	w, h := p.MeasureText(0, ui.Span{Text: text, Size: size})
+	l := p.ShapeText(text, s.FontSize(size), 0)
+	w, h := l.Width, l.Height
 	x := min(max(anchor.X+(anchor.W-w)/2, box.X+4), box.X+box.W-w-4)
 	y := anchor.Y + anchor.H + 8
 	if y+h+2*padY > box.Y+box.H-4 {
 		y = anchor.Y - h - 2*padY - 8
 	}
-	p.Fill(ui.Rect{X: x - padX, Y: y, W: w + 2*padX, H: h + 2*padY}, ui.RGBA(24, 24, 28, 0.96), 6)
-	p.Text(x, y+padY, text, size, ui.RGB(255, 255, 255))
+	p.Fill(ui.Rect{X: x - padX, Y: y, W: w + 2*padX, H: h + 2*padY}, s.RGBA(24, 24, 28, 0.96), 6)
+	p.Text(l, x, y+padY, s.RGB(255, 255, 255))
 }
 
 // Move shifts the toolbar by dx and dy.
@@ -359,7 +361,7 @@ func (b *Bar) Move(dx, dy float32) {
 // Hit returns the button of b at p.
 func (b Bar) Hit(p ui.Point) (Button, bool) {
 	for _, button := range b.Buttons {
-		if button.Rect.Contains(p.X, p.Y) {
+		if button.Rect.Contains(p) {
 			return button, true
 		}
 	}
@@ -387,7 +389,7 @@ func (b Bar) Tool(k Kind) (Button, bool) {
 }
 
 // Holds reports whether p is inside the bar.
-func (b Bar) Holds(p ui.Point) bool { return b.Rect.Contains(p.X, p.Y) }
+func (b Bar) Holds(p ui.Point) bool { return b.Rect.Contains(p) }
 
 // Draw paints the toolbar, lighting the button under the pointer.
 func (b Bar) Draw(p *ui.Painter, pointer ui.Point, hovering bool) {
@@ -395,12 +397,12 @@ func (b Bar) Draw(p *ui.Painter, pointer ui.Point, hovering bool) {
 	p.Shadow(b.Rect, 12, 0, 6, 16, 0, look.Shadow)
 	p.Fill(b.Rect, look.Face, 12)
 	for _, button := range b.Buttons {
-		lit := hovering && button.Rect.Contains(pointer.X, pointer.Y)
+		lit := hovering && button.Rect.Contains(pointer)
 		// A swatch marks what is chosen with its ring, not a panel behind it.
 		swatch := button.Color.A > 0
 		switch {
 		case button.Active && !swatch:
-			p.Fill(button.Rect, ui.RGB(48, 129, 240), 7)
+			p.Fill(button.Rect, s.RGB(48, 129, 240), 7)
 		case lit && !button.Active && !swatch:
 			p.Fill(button.Rect, look.Lit, 7)
 		}
@@ -428,8 +430,8 @@ func (b Bar) Draw(p *ui.Painter, pointer ui.Point, hovering bool) {
 			// An emoji draws its glyph as the button's face, sized to the
 			// cell it sits in.
 			size := button.Rect.H * 0.58
-			w, h := p.MeasureText(0, ui.Span{Text: button.Text, Size: size})
-			p.Text(button.Rect.X+(button.Rect.W-w)/2, button.Rect.Y+(button.Rect.H-h)/2, button.Text, size, look.Ink)
+			l := p.ShapeText(button.Text, s.FontSize(size), 0)
+			p.Text(l, button.Rect.X+(button.Rect.W-l.Width)/2, button.Rect.Y+(button.Rect.H-l.Height)/2, look.Ink)
 		default:
 			d := button.Dot
 			p.Fill(ui.Rect{
